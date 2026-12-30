@@ -16,6 +16,7 @@
     search: '',
     sort: 'rank',
     matrixMode: 'class', // 'class' | 'active' | 'all'
+    showEmptyTopics: false,
     viewPin: sessionStorage.getItem(VIEW_PIN_KEY) || '',
     adminKey: sessionStorage.getItem(ADMIN_KEY_STORAGE) || '',
     adminSetup: null,
@@ -105,20 +106,13 @@
     return Number.isInteger(n) ? String(n) : n.toFixed(1);
   }
 
-  function initials(name) {
-    const cleaned = String(name || '').replace(/\([^)]*\)/g, ' ').trim();
-    const parts = cleaned.split(/\s+/).map((p) => p.replace(/[^a-zA-Z0-9]/g, '')).filter(Boolean);
-    if (parts.length === 0) return '?';
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-
   function statusMeta(status) {
     switch (status) {
-      case 'active': return { label: 'Active Now', cls: 'badge-emerald' };
+      case 'active': return { label: 'Active', cls: 'badge-emerald' };
       case 'recent': return { label: 'Recent', cls: 'badge-indigo' };
       case 'idle': return { label: 'Idle', cls: 'badge-amber' };
-      case 'started_zero': return { label: 'Attempted (0)', cls: 'badge-amber' };
+      case 'started_zero': return { label: '0 pts', cls: 'badge-amber' };
+      case 'not_synced': return { label: 'Not synced', cls: 'badge-neutral' };
       default: return { label: 'Not Started', cls: 'badge-rose' };
     }
   }
@@ -368,7 +362,7 @@
     } else if (state.statusFilter === 'idle') {
       list = list.filter((s) => s.status === 'idle' || s.status === 'recent');
     } else if (state.statusFilter === 'not_started') {
-      list = list.filter((s) => s.status === 'not_started' || s.status === 'started_zero');
+      list = list.filter((s) => s.status === 'not_started' || s.status === 'not_synced' || s.status === 'started_zero');
     }
 
     if (state.topicFilter) {
@@ -590,11 +584,23 @@
       };
     });
 
+    const emptyTopicsCount = enriched.filter((t) => t.displaySolves === 0).length;
+    const toggleEmptyBtn = $('btn-toggle-empty-topics');
+    if (emptyTopicsCount > 0 && emptyTopicsCount < enriched.length) {
+      toggleEmptyBtn.classList.remove('hidden');
+      toggleEmptyBtn.textContent = state.showEmptyTopics ? 'Hide empty' : `Show all (${enriched.length})`;
+    } else {
+      toggleEmptyBtn.classList.add('hidden');
+    }
+    const visibleTopics = (state.showEmptyTopics || emptyTopicsCount === enriched.length)
+      ? enriched
+      : enriched.filter((t) => t.displaySolves > 0 || state.topicFilter === t.topic);
+
     const maxSolves = Math.max(1, ...enriched.map((t) => t.displaySolves));
     const list = $('topic-list');
     list.textContent = '';
 
-    for (const t of enriched) {
+    for (const t of visibleTopics) {
       const pct = Math.min(100, Math.round((t.displaySolves / maxSolves) * 100));
       const pill = el('button', {
         type: 'button',
@@ -738,14 +744,18 @@
 
     if (students.length === 0) {
       tbody.appendChild(el('tr', {}, [
-        el('td', { colspan: '9', class: 'empty-inline', text: 'No students match the current filters.' }),
+        el('td', { colspan: '8', class: 'empty-inline', text: 'No students match.' }),
       ]));
       $('table-count').textContent = '0 students';
       return;
     }
 
     for (const s of students) {
-      const st = statusMeta(s.status);
+      const syncedCount = d.sync?.syncedLeaderboardCount ?? d.summary?.leaderboardTotal ?? 0;
+      const totalReported = d.sync?.totalLeaderboardReported ?? syncedCount;
+      const isPartial = Boolean(d.sync?.isPartialSnapshot || totalReported > syncedCount);
+      const effectiveStatus = (!s.onLeaderboard && isPartial) ? 'not_synced' : s.status;
+      const st = statusMeta(effectiveStatus);
       const pct = Math.min(100, Math.round((s.score / maxObserved) * 100));
 
       let rankNode;
@@ -755,9 +765,12 @@
         rankNode = el('span', { class: 'rank-num', text: s.rank ? `#${s.rank}` : '—' });
       }
 
+      const hasDistinctName = s.name && s.name.toLowerCase() !== s.username.toLowerCase();
+      const hasDistinctRoll = s.rollNo && s.rollNo.toLowerCase() !== s.username.toLowerCase();
       const subMetaParts = [];
-      if (s.rollNo) subMetaParts.push(el('span', { text: s.rollNo }));
-      if (s.section) subMetaParts.push(el('span', { class: 'badge badge-neutral', text: s.section }));
+      if (hasDistinctName) subMetaParts.push(el('span', { text: s.username }));
+      if (hasDistinctRoll) subMetaParts.push(el('span', { text: s.rollNo }));
+      if (s.section) subMetaParts.push(el('span', { text: s.section }));
       if (!s.inRoster && d.hasRoster) subMetaParts.push(el('span', { class: 'badge badge-amber', text: 'Unmapped' }));
 
       const langNode = s.languages && s.languages.length > 0
@@ -765,19 +778,18 @@
         : el('span', { class: 'muted', text: '—' });
 
       const solvedText = activeTotal > 0 ? `${s.solvedCount} / ${activeTotal}` : String(s.solvedCount);
+      const statusTitle = effectiveStatus === 'not_synced'
+        ? `Not included in last snapshot (${syncedCount}/${totalReported}). Run Sync to fetch latest leaderboard.`
+        : '';
 
       const tr = el('tr', { onclick: () => openStudentDrawer(s.usernameKey) }, [
         el('td', { class: 'col-rank' }, [rankNode]),
         el('td', { class: 'col-student' }, [
           el('div', { class: 'student-cell' }, [
-            el('div', { class: 'avatar-initials', text: initials(s.name) }),
-            el('div', {}, [
-              el('div', { class: 'student-name', text: s.name }),
-              subMetaParts.length ? el('div', { class: 'student-meta' }, subMetaParts) : null,
-            ]),
+            el('div', { class: 'student-name', text: hasDistinctName ? s.name : s.username }),
+            subMetaParts.length ? el('div', { class: 'student-meta' }, subMetaParts) : null,
           ]),
         ]),
-        el('td', {}, [el('code', { text: s.username })]),
         el('td', { class: 'score-cell' }, [
           el('div', { class: 'score-top' }, [
             el('span', { text: formatScore(s.score) }),
@@ -791,7 +803,7 @@
           s.lastActiveAt ? formatRelative(s.lastActiveAt) : '—',
         ]),
         el('td', { class: 'mono muted', text: formatDuration(s.timeTaken) }),
-        el('td', {}, [el('span', { class: `badge ${st.cls}`, text: st.label })]),
+        el('td', {}, [el('span', { class: `badge ${st.cls}`, title: statusTitle, text: st.label })]),
       ]);
       tbody.appendChild(tr);
     }
@@ -929,13 +941,25 @@
   }
 
   function renderAll() {
-    if (!state.data) return;
+    const d = state.data;
+    if (!d) return;
     renderHeader();
 
-    const hasData = Boolean(state.data.sync?.hasData);
+    const hasData = Boolean(d.sync?.hasData);
     $('empty-state').classList.toggle('hidden', hasData);
     $('dashboard-content').classList.toggle('hidden', !hasData);
     if (!hasData) return;
+
+    const syncedCount = d.sync?.syncedLeaderboardCount ?? d.summary?.leaderboardTotal ?? 0;
+    const totalReported = d.sync?.totalLeaderboardReported ?? syncedCount;
+    const isPartial = Boolean(d.sync?.isPartialSnapshot || totalReported > syncedCount);
+    const partialBar = $('partial-notice');
+    if (isPartial && !state.demoMode) {
+      partialBar.classList.remove('hidden');
+      $('partial-notice-text').textContent = `Partial snapshot (${syncedCount} of ${totalReported} leaderboard rows synced). Newly added students may be missing until you run Sync.`;
+    } else {
+      partialBar.classList.add('hidden');
+    }
 
     renderKPIs();
     renderTopics();
@@ -1131,14 +1155,18 @@
     rtbody.textContent = '';
     if (state.roster.length === 0) {
       rtbody.appendChild(el('tr', {}, [
-        el('td', { colspan: '5', class: 'muted', style: 'text-align:center;padding:18px;', text: 'No students saved yet.' }),
+        el('td', { colspan: '4', class: 'muted', style: 'text-align:center;padding:16px;', text: 'No students yet.' }),
       ]));
     } else {
       for (const r of state.roster) {
+        const distinctName = r.name && r.name.toLowerCase() !== r.username.toLowerCase();
+        const distinctRoll = r.rollNo && r.rollNo.toLowerCase() !== r.username.toLowerCase();
         rtbody.appendChild(el('tr', {}, [
-          el('td', { class: 'mono', text: r.rollNo || '—' }),
-          el('td', { text: r.name }),
-          el('td', {}, [el('code', { text: r.username })]),
+          el('td', {}, [
+            el('code', { text: r.username }),
+            distinctName ? el('div', { class: 'muted', style: 'font-size:11.5px;margin-top:2px;', text: r.name }) : null,
+          ]),
+          el('td', { class: 'mono', text: distinctRoll ? r.rollNo : '—' }),
           el('td', { text: r.section || '—' }),
           el('td', { style: 'text-align:right;' }, [
             el('button', {
@@ -1280,6 +1308,14 @@
       state.topicFilter = '';
       renderAll();
     });
+    $('btn-toggle-empty-topics').addEventListener('click', () => {
+      state.showEmptyTopics = !state.showEmptyTopics;
+      renderAll();
+    });
+    $('btn-notice-setup').addEventListener('click', () => {
+      openAdminDrawer();
+      document.querySelector('.tab-btn[data-admin-tab="sync"]')?.click();
+    });
 
     // Toolbar
     $('search-input').addEventListener('input', (e) => {
@@ -1368,28 +1404,6 @@
         showToast('Copied console snippet! Paste into DevTools on HackerRank.');
       } catch {
         showToast('Clipboard blocked — copy manually from setup API.');
-      }
-    });
-
-    $('manual-json-file').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const payload = JSON.parse(text);
-        const res = await fetch('/api/admin/ingest-manual', {
-          method: 'POST',
-          headers: adminHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify(payload),
-        });
-        const out = await res.json();
-        if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
-        showToast(`Imported ${out.participants} participants`);
-        fetchDashboard();
-      } catch (err) {
-        showToast(`Import failed: ${err.message}`);
-      } finally {
-        e.target.value = '';
       }
     });
 
