@@ -1139,8 +1139,20 @@
         : `Enabled (every ${dp.intervalSec}s). Last success: ${dp.lastSuccessAt ? formatRelative(dp.lastSuccessAt) : 'pending'}`;
       pollBtn.classList.remove('hidden');
     } else {
-      dpEl.textContent = 'Off. To enable local direct polling without a browser tab, set HACKERRANK_COOKIE in your server .env file and restart.';
+      dpEl.textContent = 'Off. Set HACKERRANK_COOKIE env var to enable 24/7 polling.';
       pollBtn.classList.add('hidden');
+    }
+
+    const stBadge = $('storage-mode-badge');
+    const stDesc = $('storage-mode-desc');
+    if (s.storageMode === 'postgres') {
+      stBadge.className = 'badge badge-emerald';
+      stBadge.textContent = 'PostgreSQL (Permanent)';
+      stDesc.textContent = 'All students, settings, and snapshots survive every deploy and restart.';
+    } else {
+      stBadge.className = 'badge badge-amber';
+      stBadge.textContent = 'Local JSON (Ephemeral on cloud)';
+      stDesc.textContent = 'Add a free Neon or Supabase DATABASE_URL env var in Render so deploys never reset your roster.';
     }
 
     // Roster table

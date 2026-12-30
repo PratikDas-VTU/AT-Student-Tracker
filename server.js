@@ -221,6 +221,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         contestSlug: config.contestSlug,
+        storageMode: store.getStorageMode(),
         pinRequired: Boolean(config.viewPin),
         serverTime: new Date().toISOString(),
       });
@@ -323,6 +324,7 @@ const server = http.createServer(async (req, res) => {
           viewPinSet: Boolean(config.viewPin),
           activeWindowMinutes: config.activeWindowMinutes,
           idleWindowMinutes: config.idleWindowMinutes,
+          storageMode: store.getStorageMode(),
           rosterCount: store.loadRoster().length,
           directPoller: poller.getStatus(),
           consoleSnippet: buildConsoleSnippet({
@@ -445,30 +447,40 @@ const server = http.createServer(async (req, res) => {
 
 // Keep references clean when used in tests or CLI
 if (require.main === module) {
-  server.listen(PORT, HOST, () => {
-    const localUrl = `http://localhost:${PORT}`;
-    console.log('');
-    console.log('====================================================');
-    console.log('  AT Student Tracker — Live Contest Dashboard');
-    console.log('====================================================');
-    console.log(`  Teacher View : ${localUrl}`);
-    console.log(`  Contest Slug : ${config.contestSlug}`);
-    console.log(`  Admin Key    : ${process.env.ADMIN_KEY ? '(set via ADMIN_KEY env var)' : config.adminKey}`);
-    console.log(`  View PIN     : ${config.viewPin ? '(enabled)' : '(none — open read-only)'}`);
-    console.log(`  Direct Poll  : ${poller.getStatus().enabled ? `enabled (every ${poller.getStatus().intervalSec}s)` : 'off (use Tampermonkey sync script)'}`);
-    console.log('====================================================');
-    console.log('  Open Setup & Roster in the top bar and paste the');
-    console.log('  Admin Key above to import students & enable sync.');
-    console.log('');
-    poller.start();
+  (async () => {
+    const initInfo = await store.init();
+    config = store.loadConfig();
+
+    server.listen(PORT, HOST, () => {
+      const localUrl = `http://localhost:${PORT}`;
+      console.log('');
+      console.log('====================================================');
+      console.log('  AT Student Tracker — Live Contest Dashboard');
+      console.log('====================================================');
+      console.log(`  Teacher View : ${localUrl}`);
+      console.log(`  Contest Slug : ${config.contestSlug}`);
+      console.log(`  Storage      : ${initInfo.mode === 'postgres' ? 'PostgreSQL (persistent)' : 'local JSON (data/)'}`);
+      console.log(`  Admin Key    : ${process.env.ADMIN_KEY ? '(set via ADMIN_KEY env var)' : config.adminKey}`);
+      console.log(`  View PIN     : ${config.viewPin ? '(enabled)' : '(none — open read-only)'}`);
+      console.log(`  Direct Poll  : ${poller.getStatus().enabled ? `enabled (every ${poller.getStatus().intervalSec}s)` : 'off (use Tampermonkey sync script)'}`);
+      console.log('====================================================');
+      console.log('');
+      poller.start();
+    });
+  })().catch((err) => {
+    console.error('Startup failed:', err);
+    process.exit(1);
   });
 
-  const shutdown = () => {
+  const shutdown = async () => {
     poller.stop();
     for (const client of sseClients) {
       try { client.end(); } catch {}
     }
-    server.close(() => process.exit(0));
+    server.close(async () => {
+      await store.close();
+      process.exit(0);
+    });
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);

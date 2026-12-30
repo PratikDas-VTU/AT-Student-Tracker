@@ -3,13 +3,15 @@ services:
     name: at-student-tracker
     runtime: node
     plan: free
-    buildCommand: ""
+    buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: CONTEST_SLUG
         value: iii-dsa-avel-tech
+      - key: DATABASE_URL
+        sync: false
       - key: PUBLIC_URL
         sync: false
       - key: ADMIN_KEY

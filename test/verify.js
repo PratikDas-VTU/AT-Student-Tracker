@@ -155,6 +155,13 @@ async function run() {
     assert.ok(script.includes('@connect      tracker.example.com'));
   });
 
+  await test('store.init() cleanly uses local-json when DATABASE_URL is unset', async () => {
+    const info = await store.init();
+    assert.strictEqual(info.mode, 'local-json');
+    assert.strictEqual(store.getStorageMode(), 'local-json');
+    await store.flush();
+  });
+
   await test('HTTP server enforces auth, serves dashboard, blocks traversal, exports CSV', async () => {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const port = server.address().port;
