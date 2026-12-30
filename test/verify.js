@@ -14,6 +14,7 @@ process.env.CONTEST_SLUG = 'iii-dsa-avel-tech';
 
 const store = require('../lib/store');
 const { rankTopPerformers } = require('../lib/performance');
+const calendar = require('../lib/calendar');
 const { buildUserscript } = require('../lib/userscript');
 const { server } = require('../server');
 
@@ -179,6 +180,46 @@ async function run() {
     assert.ok(r2.performanceWeights.attendance > 0);
     const weightSum = Object.values(r2.performanceWeights).reduce((s, v) => s + v, 0);
     assert.strictEqual(weightSum, 100);
+  });
+
+  await test('WS2627 calendar totals and attendance 75% shortage math are exact', () => {
+    assert.strictEqual(calendar.INSTRUCTIONAL_DAYS.length, 85);
+    const sessions = calendar.generateScheduledSessions();
+    assert.strictEqual(sessions.length, 95);
+    assert.strictEqual(sessions.reduce((a, b) => a + b.periods, 0), 190);
+
+    const safe = calendar.computeAttendanceNeed(8, 10, 75);
+    assert.strictEqual(safe.status, 'safe');
+    assert.strictEqual(safe.pct, 80);
+    assert.strictEqual(safe.canSkip, 0);
+
+    const shortage = calendar.computeAttendanceNeed(5, 10, 75);
+    assert.strictEqual(shortage.status, 'shortage');
+    assert.strictEqual(shortage.needed, 10); // (5+10)/(10+10)=15/20=75%
+  });
+
+  await test('saveSession and saveAttendance flow into dashboard & Top 5 scorer', () => {
+    const cfg = store.loadConfig();
+    store.upsertRosterEntries([
+      { username: 's1', name: 'Student 1' },
+      { username: 's2', name: 'Student 2' },
+    ], 'replace');
+    store.saveSession({
+      sessionKey: '2026-12-30_AM',
+      inClassSlugs: ['ll-1'],
+      homeworkSlugs: ['st-1'],
+      notes: 'Linked List day',
+    });
+    store.saveAttendance('2026-12-30_AM', { s1: 'P', s2: 'A' });
+    const view = store.buildDashboardView(cfg);
+    assert.strictEqual(view.academic.summary.heldSessions, 1);
+    assert.strictEqual(view.academic.summary.assignedSessions, 1);
+    const s1 = view.students.find((s) => s.usernameKey === 's1');
+    const s2 = view.students.find((s) => s.usernameKey === 's2');
+    assert.strictEqual(s1.attendance.pct, 100);
+    assert.strictEqual(s2.attendance.pct, 0);
+    assert.strictEqual(s2.attendance.status, 'shortage');
+    assert.ok(view.performanceWeights.attendance > 0);
   });
 
   await test('store.init() cleanly uses local-json when DATABASE_URL is unset', async () => {

@@ -17,6 +17,11 @@
     sort: 'rank',
     matrixMode: 'class', // 'class' | 'active' | 'all'
     showEmptyTopics: false,
+    sessionFilter: 'active',
+    selectedSessionKey: null,
+    editingSession: false,
+    attSessionKey: null,
+    attDraft: {},
     viewPin: sessionStorage.getItem(VIEW_PIN_KEY) || '',
     adminKey: sessionStorage.getItem(ADMIN_KEY_STORAGE) || '',
     adminSetup: null,
@@ -718,7 +723,11 @@
 
     $('view-table').classList.toggle('hidden', state.view !== 'table');
     $('view-matrix').classList.toggle('hidden', state.view !== 'matrix');
+    $('view-sessions').classList.toggle('hidden', state.view !== 'sessions');
+    $('view-attendance').classList.toggle('hidden', state.view !== 'attendance');
     $('view-activity').classList.toggle('hidden', state.view !== 'activity');
+    const toolbarEl = document.querySelector('.toolbar');
+    if (toolbarEl) toolbarEl.classList.toggle('hidden', state.view === 'sessions' || state.view === 'attendance');
     const actCount = String(getFilteredActivity().length);
     $('activity-count').textContent = actCount;
     const sideAct = $('sidebar-activity-count');
@@ -1057,11 +1066,287 @@
     const students = getFilteredStudents();
     if (state.view === 'table') renderTable(students);
     else if (state.view === 'matrix') renderMatrix(students);
+    else if (state.view === 'sessions') renderSessions();
+    else if (state.view === 'attendance') renderAttendance();
     else renderActivity();
 
     if (state.selectedStudentKey) {
       renderStudentDrawerContent(state.selectedStudentKey, state.highlightChallengeSlug);
     }
+  }
+
+  // ---------- Sessions & Homework View ----------
+  function getAcademicSessions() {
+    return state.data?.academic?.sessions || [];
+  }
+
+  function pickDefaultSessionKey(sessions, today) {
+    if (state.selectedSessionKey && sessions.some((s) => s.sessionKey === state.selectedSessionKey)) {
+      return state.selectedSessionKey;
+    }
+    const todaySess = sessions.find((s) => s.date === today);
+    if (todaySess) return todaySess.sessionKey;
+    const assigned = sessions.filter((s) => s.inClassSlugs.length || s.homeworkSlugs.length);
+    if (assigned.length > 0) return assigned[assigned.length - 1].sessionKey;
+    return sessions[0]?.sessionKey || null;
+  }
+
+  function populateChallengeSelect(sel, challenges, selectedSlug, placeholder) {
+    sel.textContent = '';
+    sel.appendChild(el('option', { value: '', text: placeholder }));
+    for (const ch of challenges) {
+      sel.appendChild(el('option', { value: ch.slug, text: `#${(ch.order ?? 0) + 1} ${ch.name}` }));
+    }
+    sel.value = selectedSlug || '';
+  }
+
+  function renderSessions() {
+    const ac = state.data?.academic;
+    if (!ac) return;
+    const sessions = ac.sessions || [];
+    const summary = ac.summary || {};
+    $('cal-summary-text').textContent = `${ac.meta?.totalInstructionalDays || 85} instructional days · ${summary.totalSessions || sessions.length} AT sessions · ${summary.assignedSessions || 0} with CW/HW assigned`;
+
+    const selKey = pickDefaultSessionKey(sessions, ac.today);
+    state.selectedSessionKey = selKey;
+    const selected = sessions.find((s) => s.sessionKey === selKey);
+
+    const detailCard = $('session-detail-card');
+    if (selected) {
+      detailCard.classList.remove('hidden');
+      $('sess-title').textContent = `${selected.date} (${selected.day}) · ${selected.wdNo} · ${selected.slotLabel}`;
+      $('sess-today-badge').classList.toggle('hidden', !selected.isToday);
+      const noteBadge = $('sess-note-badge');
+      const noteText = selected.cancelled ? 'Cancelled' : (selected.notes || selected.calendarNote || '');
+      if (noteText) {
+        noteBadge.textContent = noteText;
+        noteBadge.classList.remove('hidden');
+      } else {
+        noteBadge.classList.add('hidden');
+      }
+
+      $('sess-view-area').classList.toggle('hidden', state.editingSession);
+      $('sess-edit-form').classList.toggle('hidden', !state.editingSession);
+      $('btn-edit-session').textContent = state.editingSession ? 'Close Editor' : 'Assign CW / HW';
+
+      const renderProbList = (container, items, emptyText) => {
+        container.textContent = '';
+        if (!items || items.length === 0) {
+          container.appendChild(el('div', { class: 'muted', text: emptyText }));
+          return;
+        }
+        for (const item of items) {
+          container.appendChild(el('div', { class: 'prob-item' }, [
+            el('span', { class: 'prob-item-name', title: item.name, text: item.name }),
+            el('span', { class: 'prob-item-stat', text: `${item.solvedBy}/${item.totalStudents}` }),
+          ]));
+        }
+      };
+
+      renderProbList($('sess-cw-list'), selected.inClassChallenges, 'No in-class problems assigned yet.');
+      renderProbList($('sess-hw-list'), selected.homeworkChallenges, 'No homework problems assigned yet.');
+
+      // Per-student CW/HW completion table for this session
+      const allAssigned = [
+        ...(selected.inClassChallenges || []).map((c) => ({ ...c, kind: 'CW' })),
+        ...(selected.homeworkChallenges || []).map((c) => ({ ...c, kind: 'HW' })),
+      ];
+      const wrap = $('sess-student-wrap');
+      const tbl = $('sess-student-table');
+      const students = getScopedStudents();
+      if (allAssigned.length > 0 && students.length > 0) {
+        wrap.classList.remove('hidden');
+        tbl.textContent = '';
+        tbl.appendChild(el('thead', {}, [
+          el('tr', {}, [
+            el('th', { text: 'Student' }),
+            ...allAssigned.map((p, idx) => el('th', { title: p.name, text: `${p.kind} ${idx + 1}` })),
+          ]),
+        ]));
+        const tb = el('tbody');
+        for (const s of students) {
+          tb.appendChild(el('tr', { onclick: () => openStudentDrawer(s.usernameKey) }, [
+            el('td', { class: 'mono', text: (s.name && s.name.toLowerCase() !== s.username.toLowerCase()) ? s.name : s.username }),
+            ...allAssigned.map((p) => {
+              const entry = s.challengeBreakdown?.[p.slug];
+              const lbl = entry?.solved ? 'Done' : entry?.partial ? `${formatScore(entry.score)}` : 'Pending';
+              const cls = entry?.solved ? 'st-active' : entry?.partial ? 'st-idle' : 'st-not_synced';
+              return el('td', {}, [
+                el('span', { class: `status-label ${cls}` }, [el('span', { class: 'status-dot' }), el('span', { text: lbl })]),
+              ]);
+            }),
+          ]));
+        }
+        tbl.appendChild(tb);
+      } else {
+        wrap.classList.add('hidden');
+      }
+
+      if (state.editingSession) {
+        const chs = state.data.challenges || [];
+        populateChallengeSelect($('edit-cw-1'), chs, selected.inClassSlugs[0] || '', '— In-class 1 —');
+        populateChallengeSelect($('edit-cw-2'), chs, selected.inClassSlugs[1] || '', '— In-class 2 —');
+        populateChallengeSelect($('edit-hw-1'), chs, selected.homeworkSlugs[0] || '', '— Homework 1 —');
+        populateChallengeSelect($('edit-hw-2'), chs, selected.homeworkSlugs[1] || '', '— Homework 2 —');
+        $('edit-sess-notes').value = selected.notes || '';
+        $('edit-sess-cancelled').checked = Boolean(selected.cancelled);
+      }
+    } else {
+      detailCard.classList.add('hidden');
+    }
+
+    // Filtered session list
+    const filter = state.sessionFilter;
+    const filtered = sessions.filter((s) => {
+      if (filter === 'all') return true;
+      if (filter === 'active') {
+        return s.isToday || s.inClassSlugs.length > 0 || s.homeworkSlugs.length > 0 || s.attendance.markedCount > 0 || (s.date >= ac.today && sessions.indexOf(s) < sessions.findIndex((x) => x.date >= ac.today) + 12);
+      }
+      return s.date.startsWith(filter);
+    });
+
+    const tbody = $('sessions-tbody');
+    tbody.textContent = '';
+    for (const s of filtered) {
+      const cwTxt = s.inClassSlugs.length ? `${s.inClassSlugs.length} CW` : '—';
+      const hwTxt = s.homeworkSlugs.length ? `${s.homeworkSlugs.length} HW` : '—';
+      const attTxt = s.attendance.markedCount > 0 ? `${s.attendance.presentCount + s.attendance.odCount}/${s.attendance.markedCount}` : '—';
+      const noteTxt = s.cancelled ? 'Cancelled' : (s.notes || s.calendarNote || '');
+      tbody.appendChild(el('tr', {
+        class: s.sessionKey === selKey ? 'session-row-active' : '',
+        onclick: () => {
+          state.selectedSessionKey = s.sessionKey;
+          state.editingSession = false;
+          renderSessions();
+        },
+      }, [
+        el('td', { class: 'mono' }, [
+          el('span', { text: `${s.date} (${s.day})` }),
+          s.isToday ? el('span', { class: 'badge badge-emerald', style: 'margin-left:8px;', text: 'Today' }) : null,
+        ]),
+        el('td', { class: 'mono muted', text: s.wdNo }),
+        el('td', { class: 'muted', text: s.slotLabel }),
+        el('td', { class: 'mono', text: cwTxt }),
+        el('td', { class: 'mono', text: hwTxt }),
+        el('td', { class: 'mono', text: attTxt }),
+        el('td', { class: 'muted', text: noteTxt || '—' }),
+      ]));
+    }
+    $('sessions-count').textContent = `${filtered.length} session${filtered.length === 1 ? '' : 's'}`;
+  }
+
+  // ---------- Attendance View ----------
+  function renderAttendance() {
+    const ac = state.data?.academic;
+    if (!ac) return;
+    const sessions = ac.sessions || [];
+    const reqPct = ac.requiredAttendancePct || 75;
+    const students = getScopedStudents();
+
+    $('att-kpi-held').textContent = String(ac.summary?.heldSessions || 0);
+    $('att-kpi-rem').textContent = String(ac.summary?.remainingSessions || 0);
+    $('att-kpi-req').textContent = `${reqPct}%`;
+    const shortCount = students.filter((s) => s.attendance?.status === 'shortage').length;
+    $('att-kpi-short').textContent = String(shortCount);
+
+    // Populate session picker
+    const sel = $('att-session-select');
+    if (!state.attSessionKey || !sessions.some((s) => s.sessionKey === state.attSessionKey)) {
+      const todaySess = sessions.find((s) => s.date === ac.today);
+      state.attSessionKey = todaySess ? todaySess.sessionKey : (sessions[0]?.sessionKey || '');
+    }
+    sel.textContent = '';
+    for (const s of sessions) {
+      const tag = s.attendance.markedCount > 0 ? ' ✓' : (s.isToday ? ' (Today)' : '');
+      sel.appendChild(el('option', { value: s.sessionKey, text: `${s.date} ${s.day} · ${s.wdNo} ${s.slotLabel}${tag}` }));
+    }
+    sel.value = state.attSessionKey;
+
+    const existingForSession = ac.attendanceRecords?.[state.attSessionKey] || {};
+    if (state.attDraft._sessionKey !== state.attSessionKey) {
+      state.attDraft = { _sessionKey: state.attSessionKey, map: { ...existingForSession } };
+    }
+
+    const markList = $('att-mark-list');
+    markList.textContent = '';
+    if (students.length === 0) {
+      markList.appendChild(el('div', { class: 'empty-inline', text: 'Add students in Roster & Sync to mark attendance.' }));
+    } else {
+      for (const s of students) {
+        const current = state.attDraft.map[s.usernameKey] || '';
+        const nameDisplay = (s.name && s.name.toLowerCase() !== s.username.toLowerCase()) ? s.name : s.username;
+        const makeBtn = (code, label) => el('button', {
+          type: 'button',
+          class: `att-btn${current === code ? ` active-${code}` : ''}`,
+          text: label,
+          onclick: () => {
+            state.attDraft.map[s.usernameKey] = code;
+            renderAttendance();
+          },
+        });
+        markList.appendChild(el('div', { class: 'att-mark-row' }, [
+          el('div', { class: 'att-student-info' }, [
+            el('span', { class: 'student-name', text: nameDisplay }),
+            s.rollNo && s.rollNo.toLowerCase() !== s.username.toLowerCase()
+              ? el('span', { class: 'muted mono', text: s.rollNo })
+              : null,
+          ]),
+          el('div', { class: 'att-toggle-group' }, [
+            makeBtn('P', 'P'),
+            makeBtn('A', 'A'),
+            makeBtn('OD', 'OD'),
+          ]),
+        ]));
+      }
+    }
+
+    // Attendance summary table
+    const tbody = $('att-summary-tbody');
+    tbody.textContent = '';
+    for (const s of students) {
+      const a = s.attendance || { attended: 0, held: 0, absent: 0, onDuty: 0, pct: null, status: 'none', needed: 0, canSkip: 0 };
+      const pctText = a.pct !== null ? `${formatScore(a.pct)}%` : '—';
+      const pctWidth = a.pct !== null ? Math.min(100, Math.round(a.pct)) : 0;
+      let guideText = 'No classes marked';
+      let stCls = 'st-not_synced';
+      let stLabel = 'Not marked';
+      if (a.held > 0) {
+        if (a.status === 'shortage') {
+          guideText = a.needed === Infinity ? 'Cannot reach 100%' : `Need next ${a.needed} for ${reqPct}%`;
+          stCls = 'st-not_started';
+          stLabel = 'Shortage';
+        } else if (a.status === 'borderline') {
+          guideText = a.canSkip > 0 ? `Can miss ${a.canSkip}` : 'Attend next class';
+          stCls = 'st-idle';
+          stLabel = 'Borderline';
+        } else {
+          guideText = a.canSkip > 0 ? `Can miss ${a.canSkip}` : 'On target';
+          stCls = 'st-active';
+          stLabel = 'Safe';
+        }
+      }
+      tbody.appendChild(el('tr', { onclick: () => openStudentDrawer(s.usernameKey) }, [
+        el('td', { class: 'student-name', text: (s.name && s.name.toLowerCase() !== s.username.toLowerCase()) ? s.name : s.username }),
+        el('td', { class: 'mono num', text: `${a.attended} / ${a.held}` }),
+        el('td', { class: 'mono num muted', text: String(a.absent) }),
+        el('td', { class: 'mono num muted', text: String(a.onDuty) }),
+        el('td', { class: 'score-cell' }, [
+          el('div', { class: 'score-top', text: pctText }),
+          el('div', { class: 'mini-bar' }, [el('span', { style: `width:${pctWidth}%` })]),
+        ]),
+        el('td', { class: 'muted', text: guideText }),
+        el('td', {}, [
+          el('span', { class: `status-label ${stCls}` }, [el('span', { class: 'status-dot' }), el('span', { text: stLabel })]),
+        ]),
+      ]));
+    }
+  }
+
+  function ensureAdminUnlocked() {
+    if (state.adminKey) return true;
+    openAdminDrawer();
+    showToast('Unlock with Admin Key to save changes');
+    return false;
   }
 
   // ---------- Left Sidebar Menu ----------
@@ -1242,6 +1527,7 @@
     $('cfg-public-url').value = s.publicUrl || '';
     $('cfg-active-min').value = s.activeWindowMinutes;
     $('cfg-idle-min').value = s.idleWindowMinutes;
+    if ($('cfg-req-att')) $('cfg-req-att').value = s.requiredAttendancePct || 75;
     $('cfg-ingest-key').textContent = s.ingestKey;
     $('cfg-view-pin').placeholder = s.viewPinSet ? 'PIN is set (type to replace)' : 'Optional PIN for teacher link';
 
@@ -1442,6 +1728,95 @@
       renderAll();
     });
 
+    // Sessions & Homework listeners
+    $('session-filter-select').addEventListener('change', (e) => {
+      state.sessionFilter = e.target.value;
+      renderSessions();
+    });
+    $('btn-edit-session').addEventListener('click', () => {
+      if (!state.editingSession && !ensureAdminUnlocked()) return;
+      state.editingSession = !state.editingSession;
+      renderSessions();
+    });
+    $('btn-cancel-session').addEventListener('click', () => {
+      state.editingSession = false;
+      renderSessions();
+    });
+    $('btn-autofill-session').addEventListener('click', () => {
+      const used = new Set();
+      for (const s of getAcademicSessions()) {
+        if (s.sessionKey === state.selectedSessionKey) continue;
+        s.inClassSlugs.forEach((x) => used.add(x));
+        s.homeworkSlugs.forEach((x) => used.add(x));
+      }
+      const next4 = (state.data?.challenges || []).filter((c) => !used.has(c.slug)).slice(0, 4);
+      if (next4.length === 0) {
+        showToast('No unassigned challenges left');
+        return;
+      }
+      $('edit-cw-1').value = next4[0]?.slug || '';
+      $('edit-cw-2').value = next4[1]?.slug || '';
+      $('edit-hw-1').value = next4[2]?.slug || '';
+      $('edit-hw-2').value = next4[3]?.slug || '';
+      showToast(`Filled next ${next4.length} unassigned problems`);
+    });
+    $('sess-edit-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!ensureAdminUnlocked() || !state.selectedSessionKey) return;
+      const body = {
+        sessionKey: state.selectedSessionKey,
+        inClassSlugs: [$('edit-cw-1').value, $('edit-cw-2').value].filter(Boolean),
+        homeworkSlugs: [$('edit-hw-1').value, $('edit-hw-2').value].filter(Boolean),
+        notes: $('edit-sess-notes').value.trim(),
+        cancelled: $('edit-sess-cancelled').checked,
+      };
+      const res = await fetch('/api/admin/session', {
+        method: 'POST',
+        headers: adminHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        showToast(out.error || 'Could not save session');
+        return;
+      }
+      state.editingSession = false;
+      showToast('Session saved');
+      fetchDashboard();
+    });
+
+    // Attendance listeners
+    $('att-session-select').addEventListener('change', (e) => {
+      state.attSessionKey = e.target.value;
+      state.attDraft = {};
+      renderAttendance();
+    });
+    $('btn-att-all-p').addEventListener('click', () => {
+      const students = getScopedStudents();
+      if (!state.attDraft.map) state.attDraft = { _sessionKey: state.attSessionKey, map: {} };
+      for (const s of students) state.attDraft.map[s.usernameKey] = 'P';
+      renderAttendance();
+    });
+    $('btn-att-save').addEventListener('click', async () => {
+      if (!ensureAdminUnlocked() || !state.attSessionKey) return;
+      const res = await fetch('/api/admin/attendance', {
+        method: 'POST',
+        headers: adminHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          sessionKey: state.attSessionKey,
+          records: state.attDraft.map || {},
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        showToast(out.error || 'Could not save attendance');
+        return;
+      }
+      showToast(`Saved attendance (${out.count} students)`);
+      state.attDraft = {};
+      fetchDashboard();
+    });
+
     // Sidebar controls
     $('btn-menu').addEventListener('click', () => {
       if ($('sidebar').classList.contains('hidden')) openSidebar();
@@ -1632,6 +2007,7 @@
         publicUrl: $('cfg-public-url').value.trim(),
         activeWindowMinutes: Number($('cfg-active-min').value) || 15,
         idleWindowMinutes: Number($('cfg-idle-min').value) || 30,
+        requiredAttendancePct: Number($('cfg-req-att')?.value) || 75,
       };
       const pinVal = $('cfg-view-pin').value.trim();
       if (pinVal) body.viewPin = pinVal;

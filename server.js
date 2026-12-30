@@ -324,6 +324,7 @@ const server = http.createServer(async (req, res) => {
           viewPinSet: Boolean(config.viewPin),
           activeWindowMinutes: config.activeWindowMinutes,
           idleWindowMinutes: config.idleWindowMinutes,
+          requiredAttendancePct: config.requiredAttendancePct || 75,
           storageMode: store.getStorageMode(),
           rosterCount: store.loadRoster().length,
           directPoller: poller.getStatus(),
@@ -360,7 +361,24 @@ const server = http.createServer(async (req, res) => {
           viewPinSet: Boolean(config.viewPin),
           activeWindowMinutes: config.activeWindowMinutes,
           idleWindowMinutes: config.idleWindowMinutes,
+          requiredAttendancePct: config.requiredAttendancePct || 75,
         });
+      }
+
+      // Save classwork (2) + homework (2) problem assignments or notes for a scheduled AT session
+      if (pathname === '/api/admin/session' && method === 'POST') {
+        const body = await readJsonBody(req, 100_000);
+        const saved = store.saveSession(body);
+        broadcastEvent('update', { sessionUpdated: saved.sessionKey });
+        return sendJson(res, 200, { ok: true, session: saved });
+      }
+
+      // Save student attendance (P / A / OD) for a scheduled AT session
+      if (pathname === '/api/admin/attendance' && method === 'POST') {
+        const body = await readJsonBody(req, 200_000);
+        const saved = store.saveAttendance(body.sessionKey, body.records);
+        broadcastEvent('update', { attendanceUpdated: saved.sessionKey });
+        return sendJson(res, 200, { ok: true, ...saved });
       }
 
       if (pathname === '/api/admin/roster' && method === 'GET') {

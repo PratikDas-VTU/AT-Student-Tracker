@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=7" />
+  <link rel="stylesheet" href="/styles.css?v=8" />
 </head>
 <body>
   <div id="demo-banner" class="demo-banner hidden" role="status">
@@ -55,11 +55,14 @@
           <span>Activity</span>
           <span id="sidebar-activity-count" class="count-pill nav-pill">0</span>
         </button>
-        <div class="nav-item nav-disabled" aria-disabled="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <button type="button" class="nav-item" data-nav-view="sessions">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Sessions &amp; HW</span>
+        </button>
+        <button type="button" class="nav-item" data-nav-view="attendance">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
           <span>Attendance</span>
-          <span class="soon-tag">Soon</span>
-        </div>
+        </button>
       </div>
 
       <div class="sidebar-group">
@@ -231,6 +234,8 @@
         <div class="segmented" role="tablist" aria-label="View mode">
           <button type="button" class="seg-btn active" data-view="table" role="tab" aria-selected="true">Students</button>
           <button type="button" class="seg-btn" data-view="matrix" role="tab" aria-selected="false">Matrix</button>
+          <button type="button" class="seg-btn" data-view="sessions" role="tab" aria-selected="false">Sessions</button>
+          <button type="button" class="seg-btn" data-view="attendance" role="tab" aria-selected="false">Attendance</button>
           <button type="button" class="seg-btn" data-view="activity" role="tab" aria-selected="false">Activity <span id="activity-count" class="count-pill">0</span></button>
         </div>
         <div class="toolbar-right">
@@ -319,6 +324,174 @@
           <h2>Recent Activity</h2>
         </div>
         <ul id="activity-list" class="activity-list"></ul>
+      </section>
+
+      <!-- Sessions & Homework View (WS2627 Calendar + 2 CW / 2 HW) -->
+      <section id="view-sessions" class="hidden">
+        <div class="card session-meta-bar">
+          <div class="session-meta-left">
+            <strong>WS2627 Algorithmic Techniques Schedule</strong>
+            <span id="cal-summary-text" class="muted">85 instructional days · 95 AT sessions (2 CW + 2 HW each)</span>
+          </div>
+          <select id="session-filter-select" class="select" aria-label="Filter sessions">
+            <option value="active">Assigned &amp; Upcoming</option>
+            <option value="2026-12">Dec 2026</option>
+            <option value="2027-01">Jan 2027</option>
+            <option value="2027-02">Feb 2027</option>
+            <option value="2027-03">Mar 2027</option>
+            <option value="2027-04">Apr 2027</option>
+            <option value="2027-05">May 2027</option>
+            <option value="all">All 95 Sessions</option>
+          </select>
+        </div>
+
+        <div id="session-detail-card" class="card hidden">
+          <div class="card-head">
+            <div class="head-group">
+              <h2 id="sess-title">Session</h2>
+              <span id="sess-today-badge" class="badge badge-emerald hidden">Today</span>
+              <span id="sess-note-badge" class="badge badge-neutral hidden"></span>
+            </div>
+            <div class="head-group">
+              <button type="button" id="btn-edit-session" class="btn btn-secondary btn-sm">Assign CW / HW</button>
+            </div>
+          </div>
+
+          <div class="session-detail-body">
+            <!-- Assignment Viewer -->
+            <div id="sess-view-area">
+              <div class="cw-hw-grid">
+                <div class="cw-hw-col">
+                  <div class="cw-hw-label">In-Class (2)</div>
+                  <div id="sess-cw-list" class="cw-hw-list"></div>
+                </div>
+                <div class="cw-hw-col">
+                  <div class="cw-hw-label">Homework (2)</div>
+                  <div id="sess-hw-list" class="cw-hw-list"></div>
+                </div>
+              </div>
+              <div id="sess-student-wrap" class="table-wrap sess-matrix-wrap hidden">
+                <table class="data-table compact-table" id="sess-student-table"></table>
+              </div>
+            </div>
+
+            <!-- Inline Admin Editor (2 CW + 2 HW) -->
+            <form id="sess-edit-form" class="sess-edit-form hidden">
+              <div class="cw-hw-grid">
+                <div class="cw-hw-col">
+                  <div class="cw-hw-label">In-Class Problem 1 &amp; 2</div>
+                  <select id="edit-cw-1" class="select full-w"></select>
+                  <select id="edit-cw-2" class="select full-w"></select>
+                </div>
+                <div class="cw-hw-col">
+                  <div class="cw-hw-label">Homework Problem 1 &amp; 2</div>
+                  <select id="edit-hw-1" class="select full-w"></select>
+                  <select id="edit-hw-2" class="select full-w"></select>
+                </div>
+              </div>
+              <div class="sess-edit-row">
+                <input type="text" id="edit-sess-notes" placeholder="Optional class notes (topic, deadline, etc.)" />
+                <label class="inline-check">
+                  <input type="checkbox" id="edit-sess-cancelled" />
+                  <span>Cancelled / Holiday</span>
+                </label>
+              </div>
+              <div class="btn-row between">
+                <button type="button" id="btn-autofill-session" class="btn btn-secondary btn-sm">Auto-fill next 4 unassigned</button>
+                <div class="btn-row compact">
+                  <button type="button" id="btn-cancel-session" class="btn btn-secondary btn-sm">Cancel</button>
+                  <button type="submit" class="btn btn-primary btn-sm">Save Session</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>WD</th>
+                  <th>Slot</th>
+                  <th>In-Class</th>
+                  <th>Homework</th>
+                  <th>Attendance</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody id="sessions-tbody"></tbody>
+            </table>
+          </div>
+          <div class="table-footer">
+            <span id="sessions-count">0 sessions</span>
+            <span class="hint">Click a row to view completion or edit CW / HW</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Attendance View -->
+      <section id="view-attendance" class="hidden">
+        <div class="kpi-grid att-kpi-grid" aria-label="Attendance summary">
+          <div class="kpi-card">
+            <div class="kpi-label">Held</div>
+            <div class="kpi-value" id="att-kpi-held">0</div>
+            <div class="kpi-sub">AT sessions marked</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Remaining</div>
+            <div class="kpi-value" id="att-kpi-rem">0</div>
+            <div class="kpi-sub">until May 5, 2027</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Required</div>
+            <div class="kpi-value" id="att-kpi-req">75%</div>
+            <div class="kpi-sub">minimum target</div>
+          </div>
+          <div class="kpi-card kpi-rose">
+            <div class="kpi-label">Shortage</div>
+            <div class="kpi-value" id="att-kpi-short">0</div>
+            <div class="kpi-sub">below required %</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="head-group">
+              <h2>Mark Attendance</h2>
+              <select id="att-session-select" class="select" aria-label="Select session for attendance"></select>
+            </div>
+            <div class="head-group">
+              <button type="button" id="btn-att-all-p" class="btn btn-secondary btn-sm">All Present</button>
+              <button type="button" id="btn-att-save" class="btn btn-primary btn-sm">Save Attendance</button>
+            </div>
+          </div>
+          <div id="att-mark-list" class="att-mark-list"></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="card-head">
+            <h2>Student Attendance Summary</h2>
+            <span class="hint">OD counts as attended</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th class="num">Attended / Held</th>
+                  <th class="num">Absent</th>
+                  <th class="num">OD</th>
+                  <th>Attendance %</th>
+                  <th>Target Guide</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="att-summary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </div>
   </main>
@@ -463,6 +636,10 @@
               </label>
             </div>
             <label>
+              <span>Required Attendance (%)</span>
+              <input type="number" id="cfg-req-att" min="1" max="100" value="75" />
+            </label>
+            <label>
               <span>Teacher View PIN (optional)</span>
               <input type="password" id="cfg-view-pin" placeholder="Leave blank for open link" autocomplete="new-password" />
             </label>
@@ -499,6 +676,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=15"></script>
+  <script src="/app.js?v=16"></script>
 </body>
 </html>
