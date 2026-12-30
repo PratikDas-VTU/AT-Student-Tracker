@@ -4,11 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AT Student Tracker</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M7 21l6-6 4 4 8-8' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Cpath d='M7 21l6-6 4 4 8-8' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
 </head>
 <body>
   <div id="demo-banner" class="demo-banner hidden" role="status">
@@ -130,21 +131,13 @@
         <div id="topic-list" class="topic-list"></div>
       </section>
 
-      <!-- Toolbar -->
-      <section class="toolbar">
-        <div class="toolbar-left">
-          <div class="search-box">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="search" id="search-input" placeholder="Search student or ID..." />
-          </div>
-          <div class="chip-group" role="group" aria-label="Status filter">
-            <button type="button" class="chip active" data-status="all">All</button>
-            <button type="button" class="chip" data-status="active">Active</button>
-            <button type="button" class="chip" data-status="idle">Idle</button>
-            <button type="button" class="chip" data-status="not_started">Missing</button>
-          </div>
+      <!-- Workspace Tabs (clean underline style) -->
+      <div class="workspace-tabs">
+        <div class="segmented" role="tablist" aria-label="View mode">
+          <button type="button" class="seg-btn active" data-view="table" role="tab" aria-selected="true">Students</button>
+          <button type="button" class="seg-btn" data-view="matrix" role="tab" aria-selected="false">Matrix</button>
+          <button type="button" class="seg-btn" data-view="activity" role="tab" aria-selected="false">Activity <span id="activity-count" class="count-pill">0</span></button>
         </div>
-
         <div class="toolbar-right">
           <select id="section-select" class="select hidden" aria-label="Filter by section">
             <option value="">All Sections</option>
@@ -157,10 +150,21 @@
             <option value="name_asc">Name A–Z</option>
             <option value="roll_asc">Roll No ↑</option>
           </select>
-          <div class="segmented" role="tablist" aria-label="View mode">
-            <button type="button" class="seg-btn active" data-view="table" role="tab" aria-selected="true">Students</button>
-            <button type="button" class="seg-btn" data-view="matrix" role="tab" aria-selected="false">Matrix</button>
-            <button type="button" class="seg-btn" data-view="activity" role="tab" aria-selected="false">Activity <span id="activity-count" class="count-pill">0</span></button>
+        </div>
+      </div>
+
+      <!-- Filter Toolbar -->
+      <section class="toolbar">
+        <div class="toolbar-left">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="search-input" placeholder="Search student or ID..." />
+          </div>
+          <div class="chip-group" role="group" aria-label="Status filter">
+            <button type="button" class="chip active" data-status="all">All</button>
+            <button type="button" class="chip" data-status="active">Active</button>
+            <button type="button" class="chip" data-status="idle">Idle</button>
+            <button type="button" class="chip" data-status="not_started">Missing</button>
           </div>
         </div>
       </section>
@@ -183,10 +187,10 @@
                 <th class="col-rank">Rank</th>
                 <th class="col-student">Student</th>
                 <th>Score</th>
-                <th>Solved</th>
+                <th class="num">Solved</th>
                 <th>Language</th>
-                <th>Last Active</th>
-                <th>Time</th>
+                <th class="num">Last Active</th>
+                <th class="num">Time</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -408,6 +412,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=11"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>

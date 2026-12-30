@@ -127,14 +127,10 @@
     return map[String(lang || '').toLowerCase()] || String(lang || '');
   }
 
-  // ---------- Theme ----------
+  // ---------- Theme (strictly Light by default) ----------
   function initTheme() {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'dark' || saved === 'light') {
-      document.documentElement.dataset.theme = saved;
-    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      document.documentElement.dataset.theme = 'dark';
-    }
+    document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
     $('btn-theme').addEventListener('click', () => {
       const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
@@ -656,24 +652,24 @@
     const area = document.createElementNS(ns, 'path');
     area.setAttribute('d', areaPath);
     area.setAttribute('fill', 'currentColor');
-    area.setAttribute('opacity', '0.12');
-    area.style.color = 'var(--accent)';
+    area.setAttribute('opacity', '0.07');
+    area.style.color = 'var(--primary)';
 
     const line = document.createElementNS(ns, 'path');
     line.setAttribute('d', linePath);
     line.setAttribute('fill', 'none');
     line.setAttribute('stroke', 'currentColor');
-    line.setAttribute('stroke-width', '2.2');
+    line.setAttribute('stroke-width', '1.8');
     line.setAttribute('stroke-linecap', 'round');
     line.setAttribute('stroke-linejoin', 'round');
-    line.style.color = 'var(--accent)';
+    line.style.color = 'var(--primary)';
 
     const dot = document.createElementNS(ns, 'circle');
     const lastPt = coords[coords.length - 1];
     dot.setAttribute('cx', lastPt[0].toFixed(1));
     dot.setAttribute('cy', lastPt[1].toFixed(1));
-    dot.setAttribute('r', '3.5');
-    dot.setAttribute('fill', 'var(--accent)');
+    dot.setAttribute('r', '3');
+    dot.setAttribute('fill', 'var(--primary)');
 
     svg.append(area, line, dot);
     const wrap = $('trend-chart');
@@ -778,13 +774,18 @@
           ]),
           el('div', { class: 'mini-bar' }, [el('span', { style: `width:${pct}%` })]),
         ]),
-        el('td', { class: 'mono', title: `${s.solvedCount} solved of ${activeTotal} contest-active (${d.summary.totalChallenges} total)`, text: solvedText }),
+        el('td', { class: 'mono num', title: `${s.solvedCount} solved of ${activeTotal} contest-active (${d.summary.totalChallenges} total)`, text: solvedText }),
         el('td', {}, [langNode]),
-        el('td', { class: 'mono muted', title: s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : '' }, [
+        el('td', { class: 'mono muted num', title: s.lastActiveAt ? new Date(s.lastActiveAt).toLocaleString() : '' }, [
           s.lastActiveAt ? formatRelative(s.lastActiveAt) : '—',
         ]),
-        el('td', { class: 'mono muted', text: formatDuration(s.timeTaken) }),
-        el('td', {}, [el('span', { class: `badge ${st.cls}`, title: statusTitle, text: st.label })]),
+        el('td', { class: 'mono muted num', text: formatDuration(s.timeTaken) }),
+        el('td', {}, [
+          el('span', { class: `status-label st-${effectiveStatus}`, title: statusTitle }, [
+            el('span', { class: 'status-dot' }),
+            el('span', { text: st.label }),
+          ]),
+        ]),
       ]);
       tbody.appendChild(tr);
     }
@@ -976,6 +977,7 @@
     state.highlightChallengeSlug = highlightSlug;
     $('student-backdrop').classList.remove('hidden');
     $('student-drawer').classList.remove('hidden');
+    document.body.classList.add('drawer-open');
     renderStudentDrawerContent(usernameKey, highlightSlug);
   }
 
@@ -984,6 +986,7 @@
     state.highlightChallengeSlug = null;
     $('student-backdrop').classList.add('hidden');
     $('student-drawer').classList.add('hidden');
+    if ($('admin-drawer').classList.contains('hidden')) document.body.classList.remove('drawer-open');
   }
 
   function renderStudentDrawerContent(usernameKey, highlightSlug) {
@@ -1038,7 +1041,7 @@
           ]),
           el('div', {
             class: 'sd-ch-score',
-            style: `color: var(${entry.solved ? '--emerald' : '--amber'})`,
+            style: `color: var(${entry.solved ? '--green' : '--amber'})`,
             text: `${formatScore(entry.score)}/${ch.maxScore}`,
           }),
         ]);
@@ -1074,6 +1077,7 @@
   function openAdminDrawer() {
     $('admin-backdrop').classList.remove('hidden');
     $('admin-drawer').classList.remove('hidden');
+    document.body.classList.add('drawer-open');
     if (state.adminKey) {
       loadAdminData();
     } else {
@@ -1085,6 +1089,7 @@
   function closeAdminDrawer() {
     $('admin-backdrop').classList.add('hidden');
     $('admin-drawer').classList.add('hidden');
+    if ($('student-drawer').classList.contains('hidden')) document.body.classList.remove('drawer-open');
   }
 
   async function loadAdminData() {
@@ -1178,7 +1183,7 @@
             el('button', {
               type: 'button',
               class: 'link-btn',
-              style: 'color:var(--rose)',
+              style: 'color:var(--red)',
               text: 'Remove',
               onclick: async () => {
                 await fetch(`/api/admin/roster?username=${encodeURIComponent(r.username)}`, {
