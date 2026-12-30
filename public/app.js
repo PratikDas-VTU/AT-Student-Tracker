@@ -128,14 +128,24 @@
   }
 
   // ---------- Theme (strictly Light by default) ----------
+  function syncThemeLabel() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const lbl = $('nav-theme-label');
+    if (lbl) lbl.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+  }
+
+  function toggleTheme() {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem(THEME_KEY, next);
+    syncThemeLabel();
+  }
+
   function initTheme() {
     const saved = localStorage.getItem(THEME_KEY);
     document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
-    $('btn-theme').addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      localStorage.setItem(THEME_KEY, next);
-    });
+    syncThemeLabel();
+    $('btn-theme').addEventListener('click', toggleTheme);
   }
 
   // ---------- API Helpers ----------
@@ -379,6 +389,9 @@
 
     list.sort((a, b) => {
       switch (state.sort) {
+        case 'overall_desc':
+          if ((b.overallScore || 0) !== (a.overallScore || 0)) return (b.overallScore || 0) - (a.overallScore || 0);
+          return b.score - a.score;
         case 'score_desc':
           if (b.score !== a.score) return b.score - a.score;
           return (a.timeTaken ?? Infinity) - (b.timeTaken ?? Infinity);
@@ -412,8 +425,11 @@
   function renderHeader() {
     const d = state.data;
     const slug = d?.contestSlug || 'iii-dsa-avel-tech';
+    const hrUrl = `https://www.hackerrank.com/contests/${encodeURIComponent(slug)}/challenges`;
     $('contest-title').textContent = d?.contest?.name || slug;
-    $('contest-link').href = `https://www.hackerrank.com/contests/${encodeURIComponent(slug)}/challenges`;
+    $('contest-link').href = hrUrl;
+    const navHr = $('nav-hackerrank');
+    if (navHr) navHr.href = hrUrl;
 
     const badge = $('contest-status-badge');
     if (!d?.sync?.hasData) {
@@ -502,12 +518,12 @@
     const sync = d.sync;
 
     $('kpi-tracked-label').textContent = classMode
-      ? (state.section ? `Section ${state.section}` : 'Class Roster Tracked')
-      : 'Contest Participants';
+      ? (state.section ? state.section : 'Tracked')
+      : 'Participants';
     $('kpi-tracked').textContent = `${startedCount} / ${scoped.length}`;
     $('kpi-tracked-sub').textContent = classMode
-      ? `${sync.totalLeaderboardReported || s.leaderboardTotal} college-wide`
-      : (d.hasRoster ? `${s.rosterTotal} in your roster` : 'Upload roster CSV to map names');
+      ? `${sync.totalLeaderboardReported || s.leaderboardTotal} total`
+      : (d.hasRoster ? `${s.rosterTotal} in roster` : 'Add IDs in Roster');
     $('kpi-active').textContent = String(activeNowCount);
     $('kpi-active-sub').textContent = `Last ${sync.activeWindowMinutes || 15} min`;
     $('kpi-not-started').textContent = String(notStartedCount);
@@ -515,13 +531,13 @@
     $('kpi-avg').textContent = formatScore(avgScore);
     $('kpi-avg-sub').textContent = `Top: ${formatScore(topScore)} · Median: ${formatScore(medianScore)}`;
     if (classMode) {
-      $('kpi-problems-label').textContent = 'Problems Attempted';
+      $('kpi-problems-label').textContent = 'Problems';
       $('kpi-problems').textContent = String(chStats.size);
-      $('kpi-problems-sub').textContent = `by your class (${s.totalChallenges} total)`;
+      $('kpi-problems-sub').textContent = `of ${s.totalChallenges} total`;
     } else {
-      $('kpi-problems-label').textContent = 'Problems Active';
+      $('kpi-problems-label').textContent = 'Problems';
       $('kpi-problems').textContent = String(s.activeChallenges);
-      $('kpi-problems-sub').textContent = `of ${s.totalChallenges} total challenges`;
+      $('kpi-problems-sub').textContent = `of ${s.totalChallenges} total`;
     }
   }
 
@@ -703,7 +719,14 @@
     $('view-table').classList.toggle('hidden', state.view !== 'table');
     $('view-matrix').classList.toggle('hidden', state.view !== 'matrix');
     $('view-activity').classList.toggle('hidden', state.view !== 'activity');
-    $('activity-count').textContent = String(getFilteredActivity().length);
+    const actCount = String(getFilteredActivity().length);
+    $('activity-count').textContent = actCount;
+    const sideAct = $('sidebar-activity-count');
+    if (sideAct) sideAct.textContent = actCount;
+
+    document.querySelectorAll('.nav-item[data-nav-view]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.navView === state.view);
+    });
 
     const matrixSelect = $('matrix-mode-select');
     if (matrixSelect) {
@@ -922,6 +945,75 @@
     }
   }
 
+  function computeClientTop5(d) {
+    if (Array.isArray(d.topPerformers)) {
+      return { list: d.topPerformers, weights: d.performanceWeights || { score: 60, solved: 25, recency: 15 } };
+    }
+    const now = Date.now();
+    const students = (d.students || []).filter((s) => s.inRoster);
+    const maxScore = Math.max(10, ...students.map((s) => Number(s.score || 0)), Number(d.summary?.activeChallenges || 0) * 10);
+    const maxSolved = Math.max(1, Number(d.summary?.activeChallenges || 0), ...students.map((s) => Number(s.solvedCount || 0)));
+    const scored = students.filter((s) => s.score > 0).map((s) => {
+      const sRatio = Math.min(1, s.score / maxScore);
+      const pRatio = Math.min(1, (s.solvedCount || 0) / maxSolved);
+      const ageH = s.lastActiveMs ? Math.max(0, (now - s.lastActiveMs) / 3_600_000) : 9999;
+      const rRatio = ageH <= 24 ? 1 : ageH <= 72 ? 0.7 : ageH <= 168 ? 0.4 : 0.15;
+      const overall = Math.round(((0.6 * sRatio + 0.25 * pRatio + 0.15 * rRatio) * 1000)) / 10;
+      return { ...s, overallScore: overall };
+    }).sort((a, b) => b.overallScore - a.overallScore).slice(0, 5);
+    return { list: scored, weights: { score: 60, solved: 25, recency: 15 } };
+  }
+
+  function renderTop5() {
+    const d = state.data;
+    const listEl = $('top5-list');
+    if (!listEl) return;
+    listEl.textContent = '';
+
+    const { list, weights } = computeClientTop5(d);
+    const badge = $('top5-weights-badge');
+    if (badge) {
+      const parts = [];
+      if (weights.score) parts.push(`${weights.score}% score`);
+      if (weights.solved) parts.push(`${weights.solved}% solved`);
+      if (weights.recency) parts.push(`${weights.recency}% recency`);
+      if (weights.attendance) parts.push(`${weights.attendance}% attendance`);
+      badge.title = `Composite: ${parts.join(' · ')} (extensible for future metrics)`;
+    }
+
+    if (list.length === 0) {
+      listEl.appendChild(el('li', { class: 'top5-empty', text: 'No ranked students yet.' }));
+      return;
+    }
+
+    list.forEach((p, idx) => {
+      const pos = p.position || idx + 1;
+      const displayName = (p.name && p.name.toLowerCase() !== p.username.toLowerCase()) ? p.name : p.username;
+      const subParts = [`${formatScore(p.score)} pts`, `${p.solvedCount || 0} solved`];
+      if (p.lastActiveAt) subParts.push(formatRelative(p.lastActiveAt));
+      const pct = Math.max(4, Math.min(100, Math.round(p.overallScore || 0)));
+
+      const posCls = pos <= 3 ? `top5-pos top5-pos-${pos}` : 'top5-pos';
+      listEl.appendChild(el('li', {}, [
+        el('button', {
+          type: 'button',
+          class: 'top5-row',
+          onclick: () => openStudentDrawer(p.usernameKey),
+        }, [
+          el('span', { class: posCls, text: String(pos) }),
+          el('div', { class: 'top5-info' }, [
+            el('div', { class: 'top5-name', text: displayName }),
+            el('div', { class: 'top5-sub', text: subParts.join(' · ') }),
+          ]),
+          el('div', { class: 'top5-metric' }, [
+            el('div', { class: 'top5-overall', text: formatScore(p.overallScore || 0) }),
+            el('div', { class: 'mini-bar' }, [el('span', { style: `width:${pct}%` })]),
+          ]),
+        ]),
+      ]));
+    });
+  }
+
   function renderAll() {
     const d = state.data;
     if (!d) return;
@@ -959,6 +1051,7 @@
     renderKPIs();
     renderTopics();
     renderTrend();
+    renderTop5();
     renderControls();
 
     const students = getFilteredStudents();
@@ -968,6 +1061,23 @@
 
     if (state.selectedStudentKey) {
       renderStudentDrawerContent(state.selectedStudentKey, state.highlightChallengeSlug);
+    }
+  }
+
+  // ---------- Left Sidebar Menu ----------
+  function openSidebar() {
+    $('sidebar').classList.remove('hidden');
+    $('sidebar-backdrop').classList.remove('hidden');
+    $('btn-menu').setAttribute('aria-expanded', 'true');
+    document.body.classList.add('drawer-open');
+  }
+
+  function closeSidebar() {
+    $('sidebar').classList.add('hidden');
+    $('sidebar-backdrop').classList.add('hidden');
+    $('btn-menu').setAttribute('aria-expanded', 'false');
+    if ($('student-drawer').classList.contains('hidden') && $('admin-drawer').classList.contains('hidden')) {
+      document.body.classList.remove('drawer-open');
     }
   }
 
@@ -986,7 +1096,7 @@
     state.highlightChallengeSlug = null;
     $('student-backdrop').classList.add('hidden');
     $('student-drawer').classList.add('hidden');
-    if ($('admin-drawer').classList.contains('hidden')) document.body.classList.remove('drawer-open');
+    if ($('admin-drawer').classList.contains('hidden') && $('sidebar').classList.contains('hidden')) document.body.classList.remove('drawer-open');
   }
 
   function renderStudentDrawerContent(usernameKey, highlightSlug) {
@@ -1089,7 +1199,7 @@
   function closeAdminDrawer() {
     $('admin-backdrop').classList.add('hidden');
     $('admin-drawer').classList.add('hidden');
-    if ($('student-drawer').classList.contains('hidden')) document.body.classList.remove('drawer-open');
+    if ($('student-drawer').classList.contains('hidden') && $('sidebar').classList.contains('hidden')) document.body.classList.remove('drawer-open');
   }
 
   async function loadAdminData() {
@@ -1332,6 +1442,30 @@
       renderAll();
     });
 
+    // Sidebar controls
+    $('btn-menu').addEventListener('click', () => {
+      if ($('sidebar').classList.contains('hidden')) openSidebar();
+      else closeSidebar();
+    });
+    $('btn-close-sidebar').addEventListener('click', closeSidebar);
+    $('sidebar-backdrop').addEventListener('click', closeSidebar);
+    document.querySelectorAll('.nav-item[data-nav-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.view = btn.dataset.navView;
+        closeSidebar();
+        renderAll();
+      });
+    });
+    $('nav-roster').addEventListener('click', () => { closeSidebar(); openAdminDrawer(); });
+    $('nav-refresh').addEventListener('click', () => {
+      closeSidebar();
+      if (state.demoMode) showToast('Demo data refreshed');
+      else fetchDashboard().then(() => showToast('Refreshed'));
+    });
+    $('nav-export-summary').addEventListener('click', () => { closeSidebar(); doExport(false); });
+    $('nav-export-matrix').addEventListener('click', () => { closeSidebar(); doExport(true); });
+    $('nav-theme').addEventListener('click', () => { toggleTheme(); closeSidebar(); });
+
     // Drawers
     $('btn-open-admin').addEventListener('click', openAdminDrawer);
     $('btn-empty-setup').addEventListener('click', openAdminDrawer);
@@ -1342,6 +1476,7 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        closeSidebar();
         closeStudentDrawer();
         closeAdminDrawer();
       }

@@ -13,6 +13,7 @@ process.env.INGEST_KEY = 'test-ingest-key-456';
 process.env.CONTEST_SLUG = 'iii-dsa-avel-tech';
 
 const store = require('../lib/store');
+const { rankTopPerformers } = require('../lib/performance');
 const { buildUserscript } = require('../lib/userscript');
 const { server } = require('../server');
 
@@ -153,6 +154,31 @@ async function run() {
     assert.ok(script.includes('// ==UserScript=='));
     assert.ok(script.includes('https://tracker.example.com/api/ingest'));
     assert.ok(script.includes('@connect      tracker.example.com'));
+  });
+
+  await test('Top 5 performance scorer handles current and future attendance weights', () => {
+    const now = Date.now();
+    const baseStudents = [
+      { username: 'a', usernameKey: 'a', name: 'A', score: 90, solvedCount: 9, lastActiveMs: now - 3600_000, timeTaken: 100 },
+      { username: 'b', usernameKey: 'b', name: 'B', score: 60, solvedCount: 6, lastActiveMs: now - 10 * 86400_000, timeTaken: 200 },
+      { username: 'c', usernameKey: 'c', name: 'C', score: 0, solvedCount: 0, lastActiveMs: null, timeTaken: null },
+    ];
+    const r1 = rankTopPerformers(baseStudents.map((x) => ({ ...x })), { activeChallengesRef: 10, nowMs: now }, 5);
+    assert.strictEqual(r1.topPerformers.length, 2); // excludes 0-score unstarted student
+    assert.strictEqual(r1.topPerformers[0].username, 'a');
+    assert.strictEqual(r1.performanceWeights.score, 60);
+    assert.strictEqual(r1.hasAttendanceData, false);
+
+    // Future attendance automatically activates & re-normalizes weights
+    const withAtt = [
+      { ...baseStudents[0], attendancePct: 50 },
+      { ...baseStudents[1], attendancePct: 100 },
+    ];
+    const r2 = rankTopPerformers(withAtt, { activeChallengesRef: 10, nowMs: now }, 5);
+    assert.strictEqual(r2.hasAttendanceData, true);
+    assert.ok(r2.performanceWeights.attendance > 0);
+    const weightSum = Object.values(r2.performanceWeights).reduce((s, v) => s + v, 0);
+    assert.strictEqual(weightSum, 100);
   });
 
   await test('store.init() cleanly uses local-json when DATABASE_URL is unset', async () => {

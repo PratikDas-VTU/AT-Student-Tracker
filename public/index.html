@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
 </head>
 <body>
   <div id="demo-banner" class="demo-banner hidden" role="status">
@@ -31,9 +31,81 @@
     </form>
   </div>
 
+  <!-- Collapsible Left Sidebar Navigation -->
+  <div id="sidebar-backdrop" class="drawer-backdrop hidden"></div>
+  <nav id="sidebar" class="sidebar hidden" aria-label="Main menu">
+    <div class="sidebar-head">
+      <span class="sidebar-brand">AT Student Tracker</span>
+      <button type="button" id="btn-close-sidebar" class="btn btn-icon" aria-label="Close menu">✕</button>
+    </div>
+
+    <div class="sidebar-body">
+      <div class="sidebar-group">
+        <div class="sidebar-label">Views</div>
+        <button type="button" class="nav-item active" data-nav-view="table">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Students</span>
+        </button>
+        <button type="button" class="nav-item" data-nav-view="matrix">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Matrix</span>
+        </button>
+        <button type="button" class="nav-item" data-nav-view="activity">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Activity</span>
+          <span id="sidebar-activity-count" class="count-pill nav-pill">0</span>
+        </button>
+        <div class="nav-item nav-disabled" aria-disabled="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Attendance</span>
+          <span class="soon-tag">Soon</span>
+        </div>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="sidebar-label">Manage</div>
+        <button type="button" class="nav-item" id="nav-roster">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Roster &amp; Sync</span>
+        </button>
+        <button type="button" class="nav-item" id="nav-refresh">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Refresh Data</span>
+        </button>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="sidebar-label">Export</div>
+        <button type="button" class="nav-item" id="nav-export-summary">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Summary CSV</span>
+        </button>
+        <button type="button" class="nav-item" id="nav-export-matrix">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+          <span>Full Matrix CSV</span>
+        </button>
+      </div>
+
+      <div class="sidebar-group">
+        <div class="sidebar-label">Preferences</div>
+        <button type="button" class="nav-item" id="nav-theme">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span id="nav-theme-label">Dark Mode</span>
+        </button>
+        <a class="nav-item" id="nav-hackerrank" href="https://www.hackerrank.com/contests/iii-dsa-avel-tech/challenges" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span>Open HackerRank</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
+        <button type="button" id="btn-menu" class="btn btn-icon menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
         <div class="brand-text">
           <div class="brand-title-row">
             <h1 id="contest-title">III DSA | Vel Tech</h1>
@@ -52,8 +124,8 @@
 
       <div class="topbar-actions">
         <button type="button" id="btn-theme" class="btn btn-icon" title="Toggle theme" aria-label="Toggle theme">
-          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         </button>
         <button type="button" id="btn-refresh" class="btn btn-secondary btn-sm">Refresh</button>
         <div class="dropdown-wrap">
@@ -69,7 +141,7 @@
   </header>
 
   <main class="container">
-    <!-- Empty State (no sync yet OR no students added yet) -->
+    <!-- Empty State -->
     <section id="empty-state" class="empty-card hidden">
       <h2 id="empty-title">No students added yet</h2>
       <p id="empty-desc">Add your students' HackerRank IDs in Roster &amp; Sync to track only your class.</p>
@@ -87,51 +159,74 @@
         <button type="button" id="btn-notice-setup" class="link-btn">Open Live Sync</button>
       </div>
 
-      <!-- KPI Strip -->
-      <section class="kpi-grid" aria-label="Summary metrics">
-        <button type="button" class="kpi-card" data-kpi-filter="all">
-          <div class="kpi-label" id="kpi-tracked-label">Tracked</div>
-          <div class="kpi-value" id="kpi-tracked">0</div>
-          <div class="kpi-sub" id="kpi-tracked-sub">—</div>
-        </button>
-        <button type="button" class="kpi-card kpi-emerald" data-kpi-filter="active">
-          <div class="kpi-label">Active</div>
-          <div class="kpi-value" id="kpi-active">0</div>
-          <div class="kpi-sub" id="kpi-active-sub">Last 15m</div>
-        </button>
-        <button type="button" class="kpi-card kpi-rose" data-kpi-filter="not_started">
-          <div class="kpi-label">Not Started / Missing</div>
-          <div class="kpi-value" id="kpi-not-started">0</div>
-          <div class="kpi-sub" id="kpi-not-started-sub">—</div>
-        </button>
-        <div class="kpi-card">
-          <div class="kpi-label">Avg Score</div>
-          <div class="kpi-value" id="kpi-avg">0</div>
-          <div class="kpi-sub" id="kpi-avg-sub">Top: 0 · Median: 0</div>
+      <!-- Top Overview Grid: KPIs + Topics (left) | Top 5 Performers (right) -->
+      <section class="overview-grid" aria-label="Class overview">
+        <div class="overview-main">
+          <!-- Unified KPI Strip -->
+          <div class="kpi-grid" aria-label="Summary metrics">
+            <button type="button" class="kpi-card" data-kpi-filter="all">
+              <div class="kpi-label" id="kpi-tracked-label">Tracked</div>
+              <div class="kpi-value" id="kpi-tracked">0</div>
+              <div class="kpi-sub" id="kpi-tracked-sub">—</div>
+            </button>
+            <button type="button" class="kpi-card kpi-emerald" data-kpi-filter="active">
+              <div class="kpi-label">Active</div>
+              <div class="kpi-value" id="kpi-active">0</div>
+              <div class="kpi-sub" id="kpi-active-sub">Last 15m</div>
+            </button>
+            <button type="button" class="kpi-card kpi-rose" data-kpi-filter="not_started">
+              <div class="kpi-label">Missing</div>
+              <div class="kpi-value" id="kpi-not-started">0</div>
+              <div class="kpi-sub" id="kpi-not-started-sub">—</div>
+            </button>
+            <div class="kpi-card">
+              <div class="kpi-label">Avg Score</div>
+              <div class="kpi-value" id="kpi-avg">0</div>
+              <div class="kpi-sub" id="kpi-avg-sub">Top: 0 · Median: 0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label" id="kpi-problems-label">Problems</div>
+              <div class="kpi-value" id="kpi-problems">0</div>
+              <div class="kpi-sub" id="kpi-problems-sub">—</div>
+            </div>
+          </div>
+
+          <!-- Topics Strip -->
+          <section id="topic-strip" class="card topic-card hidden">
+            <div class="card-head">
+              <div class="head-group">
+                <h2>Topics</h2>
+                <span id="topic-scope-badge" class="badge badge-neutral">Your Class</span>
+              </div>
+              <div class="head-group">
+                <button type="button" id="btn-toggle-empty-topics" class="link-btn hidden">Show all topics</button>
+                <button type="button" id="btn-clear-topic" class="link-btn hidden">Clear filter</button>
+              </div>
+            </div>
+            <div id="topic-list" class="topic-list"></div>
+          </section>
+
+          <!-- Trend Strip (shown once >= 2 sync points exist) -->
+          <section id="trend-banner" class="card trend-card hidden">
+            <div class="trend-info">
+              <strong>Contest Avg Trend</strong>
+              <span id="trend-meta">—</span>
+            </div>
+            <div id="trend-chart" class="trend-chart" aria-label="Average score trend"></div>
+          </section>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label" id="kpi-problems-label">Problems</div>
-          <div class="kpi-value" id="kpi-problems">0</div>
-          <div class="kpi-sub" id="kpi-problems-sub">—</div>
-        </div>
+
+        <!-- Top 5 Overall Performers (Top Right) -->
+        <aside id="top5-card" class="card top5-card" aria-label="Top 5 performers">
+          <div class="card-head">
+            <h2>Top 5 Performers</h2>
+            <span id="top5-weights-badge" class="overall-pill" title="Weighted composite score">Overall</span>
+          </div>
+          <ol id="top5-list" class="top5-list"></ol>
+        </aside>
       </section>
 
-      <!-- Topic Strip (compact, hides 0-solve topics by default) -->
-      <section id="topic-strip" class="card topic-card hidden">
-        <div class="card-head">
-          <div class="head-group">
-            <h2>Topics</h2>
-            <span id="topic-scope-badge" class="badge badge-neutral">Your Class</span>
-          </div>
-          <div class="head-group">
-            <button type="button" id="btn-toggle-empty-topics" class="link-btn hidden">Show all topics</button>
-            <button type="button" id="btn-clear-topic" class="link-btn hidden">Clear filter</button>
-          </div>
-        </div>
-        <div id="topic-list" class="topic-list"></div>
-      </section>
-
-      <!-- Workspace Tabs (clean underline style) -->
+      <!-- Workspace Tabs -->
       <div class="workspace-tabs">
         <div class="segmented" role="tablist" aria-label="View mode">
           <button type="button" class="seg-btn active" data-view="table" role="tab" aria-selected="true">Students</button>
@@ -144,6 +239,7 @@
           </select>
           <select id="sort-select" class="select" aria-label="Sort students">
             <option value="rank">Rank</option>
+            <option value="overall_desc">Overall ↓</option>
             <option value="score_desc">Score ↓</option>
             <option value="solved_desc">Solved ↓</option>
             <option value="active_desc">Last Active ↓</option>
@@ -157,7 +253,7 @@
       <section class="toolbar">
         <div class="toolbar-left">
           <div class="search-box">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="search" id="search-input" placeholder="Search student or ID..." />
           </div>
           <div class="chip-group" role="group" aria-label="Status filter">
@@ -167,15 +263,6 @@
             <button type="button" class="chip" data-status="not_started">Missing</button>
           </div>
         </div>
-      </section>
-
-      <!-- Trend sparkline (only shown once >= 2 sync points exist) -->
-      <section id="trend-banner" class="card trend-card hidden">
-        <div class="trend-info">
-          <strong>Contest Avg Trend</strong>
-          <span id="trend-meta">—</span>
-        </div>
-        <div id="trend-chart" class="trend-chart" aria-label="Average score trend"></div>
       </section>
 
       <!-- Students Table View -->
@@ -280,7 +367,7 @@
           <button type="button" class="tab-btn" data-admin-tab="settings">Settings</button>
         </div>
 
-        <!-- Roster Tab (default — most used) -->
+        <!-- Roster Tab -->
         <div class="admin-tab-panel" data-panel="roster">
           <div class="panel">
             <h3>Add Student</h3>
@@ -412,6 +499,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=13"></script>
+  <script src="/app.js?v=15"></script>
 </body>
 </html>
