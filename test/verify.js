@@ -42,12 +42,13 @@ async function run() {
     assert.strictEqual(parsed[1].username, 'rohan_k');
     assert.strictEqual(parsed[1].section, 'CSE-B');
 
-    // Single-column plain HackerRank ID list also works
-    const idsOnly = store.parseRosterCsv('student_one\n@student_two\nhttps://www.hackerrank.com/profile/student_three');
-    assert.strictEqual(idsOnly.length, 3);
+    // Single-column plain HackerRank ID list also works (newlines and spaces)
+    const idsOnly = store.parseRosterCsv('student_one\n@student_two student_four\nhttps://www.hackerrank.com/profile/student_three');
+    assert.strictEqual(idsOnly.length, 4);
     assert.strictEqual(idsOnly[0].username, 'student_one');
     assert.strictEqual(idsOnly[1].username, 'student_two');
-    assert.strictEqual(idsOnly[2].username, 'student_three');
+    assert.strictEqual(idsOnly[2].username, 'student_four');
+    assert.strictEqual(idsOnly[3].username, 'student_three');
   });
 
   await test('Single-student upsert works with HackerRank ID only', () => {

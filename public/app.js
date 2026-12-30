@@ -1437,25 +1437,29 @@
     $('add-student-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const rawUsername = $('as-username').value.trim();
-      const cleanId = rawUsername
+      const cleanToken = (t) => t
         .replace(/^https?:\/\/(www\.)?hackerrank\.com\/(profile\/)?/i, '')
         .replace(/^@/, '')
         .replace(/[/?#].*$/, '')
         .trim();
-      if (!cleanId) {
+      const ids = rawUsername.split(/[\s,;]+/).map(cleanToken).filter(Boolean);
+      if (ids.length === 0) {
         showToast('Enter a valid HackerRank ID');
         return;
       }
-      const entry = {
-        username: cleanId,
-        name: $('as-name').value.trim() || cleanId,
-        rollNo: $('as-roll').value.trim(),
-        section: $('as-section').value.trim(),
-      };
+      const optName = $('as-name').value.trim();
+      const optRoll = $('as-roll').value.trim();
+      const optSection = $('as-section').value.trim();
+      const entries = ids.map((id) => ({
+        username: id,
+        name: ids.length === 1 && optName ? optName : id,
+        rollNo: ids.length === 1 ? optRoll : '',
+        section: optSection,
+      }));
       const res = await fetch('/api/admin/roster', {
         method: 'POST',
         headers: adminHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ entry, mode: 'merge' }),
+        body: JSON.stringify({ entries, mode: 'merge' }),
       });
       const out = await res.json();
       if (!res.ok) {
@@ -1463,9 +1467,8 @@
         return;
       }
       $('add-student-form').reset();
-      showToast(`Added ${entry.username}`);
+      showToast(ids.length === 1 ? `Added ${ids[0]}` : `Added ${ids.length} students`);
       await loadAdminData();
-      state.scope = 'roster';
       fetchDashboard();
     });
 
