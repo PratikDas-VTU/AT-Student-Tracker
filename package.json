@@ -1,0 +1,15 @@
+{
+  "name": "at-student-tracker",
+  "version": "1.0.0",
+  "description": "Live HackerRank contest progress tracker for teachers (AT_StudentTracker)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/verify.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

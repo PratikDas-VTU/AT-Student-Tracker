@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: at-student-tracker
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: CONTEST_SLUG
+        value: iii-dsa-avel-tech
+      - key: PUBLIC_URL
+        sync: false
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: INGEST_KEY
+        generateValue: true
+      - key: VIEW_PIN
+        sync: false
+      - key: INITIAL_ROSTER
+        sync: false
+      - key: HACKERRANK_COOKIE
+        sync: false
+      - key: POLL_INTERVAL_SECONDS
+        value: "60"

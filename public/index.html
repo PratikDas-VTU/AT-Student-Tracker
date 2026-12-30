@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AT Student Tracker — Live Contest Progress</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=2" />
+</head>
+<body>
+  <div id="demo-banner" class="demo-banner hidden" role="status">
+    <div class="demo-banner-inner">
+      <span class="demo-pill">DEMO PREVIEW</span>
+      <span>Showing fictional sample students so you can preview the layout. Nothing is saved.</span>
+    </div>
+    <button type="button" id="btn-exit-demo" class="btn btn-sm btn-ghost-light">Exit Demo</button>
+  </div>
+
+  <!-- Optional Read-Only Teacher PIN Gate -->
+  <div id="pin-gate" class="pin-gate hidden" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+    <form id="pin-form" class="pin-card">
+      <div class="pin-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h1 id="pin-title">Teacher Dashboard Access</h1>
+      <p>Enter the view PIN provided by your class organizer to open the live contest tracker.</p>
+      <input type="password" id="pin-input" placeholder="Enter View PIN" autocomplete="current-password" required />
+      <div id="pin-error" class="form-error hidden"></div>
+      <button type="submit" class="btn btn-primary btn-block">Unlock Dashboard</button>
+    </form>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 id="contest-title">III DSA | Vel Tech</h1>
+            <span id="contest-status-badge" class="badge badge-neutral">Waiting</span>
+          </div>
+          <div class="brand-meta">
+            <span id="sync-indicator" class="sync-indicator">
+              <span class="pulse-dot" id="sync-dot"></span>
+              <span id="sync-text">Waiting for first sync</span>
+            </span>
+            <span class="meta-sep">•</span>
+            <a id="contest-link" href="https://www.hackerrank.com/contests/iii-dsa-avel-tech/challenges" target="_blank" rel="noopener">Open on HackerRank</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-theme" class="btn btn-icon" title="Toggle light/dark mode" aria-label="Toggle light/dark mode">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button type="button" id="btn-refresh" class="btn btn-secondary btn-sm" title="Refresh now">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Refresh</span>
+        </button>
+        <div class="dropdown-wrap">
+          <button type="button" id="btn-export-menu" class="btn btn-secondary btn-sm">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export CSV</span>
+          </button>
+          <div id="export-menu" class="dropdown-menu hidden">
+            <button type="button" id="btn-export-summary">Progress Summary (.csv)</button>
+            <button type="button" id="btn-export-matrix">Full Matrix with Problem Scores (.csv)</button>
+          </div>
+        </div>
+        <button type="button" id="btn-open-admin" class="btn btn-primary btn-sm">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Setup &amp; Roster</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Onboarding Empty State -->
+    <section id="empty-state" class="empty-card hidden">
+      <div class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </div>
+      <h2>Ready to track your class live</h2>
+      <p>No contest snapshot has been synced yet. Connect a logged-in HackerRank participant tab using the included sync script, and optionally upload your class roster CSV so real names and roll numbers appear automatically.</p>
+      <div class="empty-steps">
+        <div class="empty-step"><span class="step-num">1</span><div><strong>Open Setup &amp; Roster</strong><small>Paste the Admin Key shown in your server terminal</small></div></div>
+        <div class="empty-step"><span class="step-num">2</span><div><strong>Import student usernames</strong><small>CSV with Roll No, Name, HackerRank Username, Section</small></div></div>
+        <div class="empty-step"><span class="step-num">3</span><div><strong>Install the Tampermonkey sync</strong><small>Pushes live updates every 45s — zero passwords stored</small></div></div>
+      </div>
+      <div class="empty-actions">
+        <button type="button" id="btn-empty-setup" class="btn btn-primary">Open Setup &amp; Roster</button>
+        <button type="button" id="btn-try-demo" class="btn btn-secondary">Preview with Sample Data</button>
+      </div>
+    </section>
+
+    <!-- Live Dashboard Content -->
+    <div id="dashboard-content" class="hidden">
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Contest summary metrics">
+        <button type="button" class="kpi-card" data-kpi-filter="all">
+          <div class="kpi-label" id="kpi-tracked-label">Students Tracked</div>
+          <div class="kpi-value" id="kpi-tracked">0</div>
+          <div class="kpi-sub" id="kpi-tracked-sub">—</div>
+        </button>
+        <button type="button" class="kpi-card kpi-emerald" data-kpi-filter="active">
+          <div class="kpi-label">Active Now</div>
+          <div class="kpi-value" id="kpi-active">0</div>
+          <div class="kpi-sub" id="kpi-active-sub">Last 15 min</div>
+        </button>
+        <button type="button" class="kpi-card kpi-rose" data-kpi-filter="not_started">
+          <div class="kpi-label">Not Started</div>
+          <div class="kpi-value" id="kpi-not-started">0</div>
+          <div class="kpi-sub" id="kpi-not-started-sub">Score 0 or missing</div>
+        </button>
+        <div class="kpi-card">
+          <div class="kpi-label">Average Score</div>
+          <div class="kpi-value" id="kpi-avg">0</div>
+          <div class="kpi-sub" id="kpi-avg-sub">Top: 0 · Median: 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label" id="kpi-problems-label">Problems Active</div>
+          <div class="kpi-value" id="kpi-problems">0</div>
+          <div class="kpi-sub" id="kpi-problems-sub">of 0 total challenges</div>
+        </div>
+      </section>
+
+      <!-- Topic Breakdown Strip -->
+      <section id="topic-strip" class="card topic-card hidden">
+        <div class="card-head">
+          <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
+            <h2>Topic Activity</h2>
+            <span id="topic-scope-badge" class="badge badge-indigo">Class Roster Only</span>
+          </div>
+          <button type="button" id="btn-clear-topic" class="link-btn hidden">Clear topic filter</button>
+        </div>
+        <div id="topic-list" class="topic-list"></div>
+      </section>
+
+      <!-- Toolbar -->
+      <section class="toolbar">
+        <div class="toolbar-left">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="search-input" placeholder="Search name, roll, username..." />
+          </div>
+          <div class="chip-group" role="group" aria-label="Status filter">
+            <button type="button" class="chip active" data-status="all">All</button>
+            <button type="button" class="chip" data-status="active">Active</button>
+            <button type="button" class="chip" data-status="idle">Idle</button>
+            <button type="button" class="chip" data-status="not_started">Not Started</button>
+            <button type="button" class="chip hidden" data-status="unmapped" id="chip-unmapped">Unmapped</button>
+          </div>
+        </div>
+
+        <div class="toolbar-right">
+          <select id="scope-select" class="select hidden" aria-label="Student scope">
+            <option value="roster">Class Roster Only</option>
+            <option value="all">All Contest Participants</option>
+          </select>
+          <select id="section-select" class="select hidden" aria-label="Filter by section">
+            <option value="">All Sections</option>
+          </select>
+          <select id="sort-select" class="select" aria-label="Sort students">
+            <option value="rank">Sort: Rank</option>
+            <option value="score_desc">Sort: Score ↓</option>
+            <option value="solved_desc">Sort: Solved ↓</option>
+            <option value="active_desc">Sort: Last Active ↓</option>
+            <option value="name_asc">Sort: Name A–Z</option>
+            <option value="roll_asc">Sort: Roll No ↑</option>
+          </select>
+          <div class="segmented" role="tablist" aria-label="View mode">
+            <button type="button" class="seg-btn active" data-view="table" role="tab" aria-selected="true">Students</button>
+            <button type="button" class="seg-btn" data-view="matrix" role="tab" aria-selected="false">Matrix</button>
+            <button type="button" class="seg-btn" data-view="activity" role="tab" aria-selected="false">Activity <span id="activity-count" class="count-pill">0</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Trend sparkline card (compact, shown when >= 2 sync points exist) -->
+      <section id="trend-banner" class="card trend-card hidden">
+        <div class="trend-info">
+          <strong>Live Class Score Trend</strong>
+          <span id="trend-meta">—</span>
+        </div>
+        <div id="trend-chart" class="trend-chart" aria-label="Class average score trend"></div>
+      </section>
+
+      <!-- Students Table View -->
+      <section id="view-table" class="card table-card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="col-rank">Rank</th>
+                <th class="col-student">Student</th>
+                <th>HR Username</th>
+                <th>Score</th>
+                <th>Solved</th>
+                <th>Languages</th>
+                <th>Last Active</th>
+                <th>Time Taken</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="students-tbody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="table-count">0 students</span>
+          <span class="hint">Click any student row to inspect problem-by-problem progress</span>
+        </div>
+      </section>
+
+      <!-- Matrix Heatmap View -->
+      <section id="view-matrix" class="card table-card hidden">
+        <div class="matrix-toolbar">
+          <div class="matrix-legend">
+            <span class="legend-item"><span class="swatch sw-solved"></span>Solved</span>
+            <span class="legend-item"><span class="swatch sw-partial"></span>Partial</span>
+            <span class="legend-item"><span class="swatch sw-none"></span>Not attempted</span>
+          </div>
+          <select id="matrix-mode-select" class="select" aria-label="Problems to show in matrix">
+            <option value="class">Class attempted only</option>
+            <option value="active">Active in contest</option>
+            <option value="all">All challenges</option>
+          </select>
+        </div>
+        <div class="matrix-wrap">
+          <table id="matrix-table" class="matrix-table"></table>
+        </div>
+        <div class="table-footer">
+          <span id="matrix-meta">0 students × 0 problems</span>
+          <span class="hint">Hover a cell for language &amp; timestamp · Click to open student details</span>
+        </div>
+      </section>
+
+      <!-- Live Activity Feed View -->
+      <section id="view-activity" class="card hidden">
+        <div class="card-head">
+          <h2>Recent Live Activity</h2>
+          <span class="hint">Detected automatically between syncs</span>
+        </div>
+        <ul id="activity-list" class="activity-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- Student Detail Drawer -->
+  <div id="student-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="student-drawer" class="drawer hidden" aria-label="Student progress details">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-eyebrow" id="sd-roll">—</div>
+        <h2 id="sd-name">Student Name</h2>
+        <div class="drawer-sub">
+          <code id="sd-username">@username</code>
+          <span id="sd-section-badge" class="badge badge-neutral hidden"></span>
+          <a id="sd-profile-link" href="#" target="_blank" rel="noopener">HR Profile ↗</a>
+        </div>
+      </div>
+      <button type="button" id="btn-close-student" class="btn btn-icon" aria-label="Close drawer">✕</button>
+    </div>
+    <div class="drawer-body" id="student-drawer-body"></div>
+  </aside>
+
+  <!-- Admin / Setup & Roster Drawer -->
+  <div id="admin-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="admin-drawer" class="drawer drawer-wide hidden" aria-label="Setup and Roster Manager">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-eyebrow">Organizer Controls</div>
+        <h2>Setup &amp; Class Roster</h2>
+      </div>
+      <button type="button" id="btn-close-admin" class="btn btn-icon" aria-label="Close setup drawer">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Admin Key Gate -->
+      <form id="admin-auth-box" class="panel">
+        <h3>Enter Admin Key</h3>
+        <p class="muted">Find your auto-generated <code>Admin Key</code> in the terminal output where <code>npm start</code> is running (or your server <code>ADMIN_KEY</code> env var). Teachers viewing the page don't need this key.</p>
+        <div class="input-row">
+          <input type="password" id="admin-key-input" placeholder="Paste Admin Key..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary">Unlock</button>
+        </div>
+        <div id="admin-auth-error" class="form-error hidden"></div>
+      </form>
+
+      <!-- Unlocked Admin Tabs -->
+      <div id="admin-panels" class="hidden">
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-admin-tab="sync">Live Sync</button>
+          <button type="button" class="tab-btn" data-admin-tab="roster">Student Roster</button>
+          <button type="button" class="tab-btn" data-admin-tab="settings">Settings</button>
+        </div>
+
+        <!-- Sync Tab -->
+        <div class="admin-tab-panel" data-panel="sync">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Option A — Browser Sync Userscript <span class="badge badge-emerald">Recommended</span></h3>
+            </div>
+            <p class="muted">Runs inside your own logged-in HackerRank contest tab (using Tampermonkey). Pushes leaderboard + active problem scores here every 45 seconds. <strong>Never sends your password or HackerRank cookies.</strong></p>
+            <ol class="setup-steps">
+              <li>Install the <strong>Tampermonkey</strong> extension in Chrome or Edge.</li>
+              <li>Click <strong>Download Sync Script</strong> below and accept the install in Tampermonkey.</li>
+              <li>Open <a id="setup-contest-url" href="https://www.hackerrank.com/contests/iii-dsa-avel-tech/leaderboard" target="_blank" rel="noopener">the contest leaderboard</a> while logged in — a small <em>AT Student Tracker</em> badge appears in the bottom-right corner and starts syncing automatically!</li>
+            </ol>
+            <div class="btn-row">
+              <button type="button" id="btn-download-userscript" class="btn btn-primary">Download Sync Script (.user.js)</button>
+              <button type="button" id="btn-copy-console" class="btn btn-secondary">Copy One-Shot Console Snippet</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Option B — Manual Snapshot JSON Upload</h3>
+            <p class="muted">Backup option: paste or upload a JSON payload captured from the contest.</p>
+            <input type="file" id="manual-json-file" accept=".json,application/json" />
+          </div>
+
+          <div class="panel" id="direct-poll-panel">
+            <h3>Option C — Optional Server Direct Polling</h3>
+            <p class="muted" id="direct-poll-status">Checking status…</p>
+            <button type="button" id="btn-poll-now" class="btn btn-secondary btn-sm hidden">Poll HackerRank Now</button>
+          </div>
+        </div>
+
+        <!-- Roster Tab -->
+        <div class="admin-tab-panel hidden" data-panel="roster">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Bulk Import CSV</h3>
+              <button type="button" id="btn-roster-template" class="link-btn">Download Template CSV</button>
+            </div>
+            <p class="muted">Columns supported: <code>Roll No, Name, HackerRank Username, Section, Notes</code> (profile URLs like <code>hackerrank.com/profile/alice</code> are auto-cleaned).</p>
+            <textarea id="roster-csv-input" rows="5" placeholder="Roll No,Name,HackerRank Username,Section&#10;VTU21001,Ananya R,ananya_r,CSE-A&#10;VTU21002,Rohan K,rohan_codes,CSE-A"></textarea>
+            <div class="btn-row between">
+              <div class="btn-row">
+                <input type="file" id="roster-csv-file" accept=".csv,text/csv" />
+              </div>
+              <div class="btn-row">
+                <button type="button" id="btn-import-merge" class="btn btn-primary btn-sm">Import &amp; Merge</button>
+                <button type="button" id="btn-import-replace" class="btn btn-secondary btn-sm">Replace Roster</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>Add Single Student (HackerRank ID Only)</h3>
+            <p class="muted">Only the <strong>HackerRank ID</strong> is required — Name, Roll No, and Section are optional.</p>
+            <form id="add-student-form" class="grid-form">
+              <input type="text" id="as-username" placeholder="HackerRank ID (required)" required />
+              <input type="text" id="as-name" placeholder="Full Name (optional)" />
+              <input type="text" id="as-roll" placeholder="Roll No (optional)" />
+              <input type="text" id="as-section" placeholder="Section (optional)" />
+              <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+            </form>
+          </div>
+
+          <div class="panel hidden" id="unmapped-panel">
+            <div class="panel-head">
+              <h3>Discovered on Leaderboard (Not in Roster)</h3>
+              <span id="unmapped-badge" class="badge badge-amber">0</span>
+            </div>
+            <p class="muted">Quickly add active contest participants to your class roster:</p>
+            <div id="unmapped-list" class="unmapped-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Saved Roster (<span id="roster-saved-count">0</span>)</h3>
+              <button type="button" id="btn-export-roster" class="link-btn">Export Roster CSV</button>
+            </div>
+            <div class="roster-table-wrap">
+              <table class="mini-table">
+                <thead>
+                  <tr><th>Roll No</th><th>Name</th><th>Username</th><th>Section</th><th></th></tr>
+                </thead>
+                <tbody id="roster-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Tab -->
+        <div class="admin-tab-panel hidden" data-panel="settings">
+          <form id="settings-form" class="panel stack-form">
+            <label>
+              <span>Contest Slug</span>
+              <input type="text" id="cfg-slug" placeholder="iii-dsa-avel-tech" />
+            </label>
+            <label>
+              <span>Public Dashboard URL (optional, used inside generated sync script)</span>
+              <input type="url" id="cfg-public-url" placeholder="https://your-tracker.example.com" />
+            </label>
+            <div class="two-col">
+              <label>
+                <span>"Active Now" window (minutes)</span>
+                <input type="number" id="cfg-active-min" min="1" max="180" />
+              </label>
+              <label>
+                <span>"Idle" threshold (minutes)</span>
+                <input type="number" id="cfg-idle-min" min="1" max="1440" />
+              </label>
+            </div>
+            <label>
+              <span>Teacher View PIN (leave blank for open read-only URL; type new value to change)</span>
+              <input type="password" id="cfg-view-pin" placeholder="Optional PIN for teacher link" autocomplete="new-password" />
+            </label>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary btn-sm">Save Settings</button>
+              <button type="button" id="btn-clear-pin" class="btn btn-secondary btn-sm">Remove PIN</button>
+            </div>
+          </form>
+
+          <div class="panel">
+            <h3>Sync Key &amp; Maintenance</h3>
+            <p class="muted">If you ever share your sync script by mistake, rotate the ingest key and re-download the script.</p>
+            <div class="key-box">
+              <code id="cfg-ingest-key">••••••••••••</code>
+              <button type="button" id="btn-copy-ingest" class="btn btn-secondary btn-sm">Copy</button>
+              <button type="button" id="btn-rotate-ingest" class="btn btn-secondary btn-sm">Rotate Key</button>
+            </div>
+            <div class="btn-row danger-row">
+              <button type="button" id="btn-clear-snapshot" class="btn btn-danger btn-sm">Clear Synced Snapshot</button>
+              <button type="button" id="btn-admin-logout" class="btn btn-secondary btn-sm">Lock Admin Panel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js?v=5"></script>
+</body>
+</html>

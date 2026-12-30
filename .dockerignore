@@ -1,0 +1,9 @@
+data/
+.env
+.env.*
+!.env.example
+*.user.js
+.git/
+node_modules/
+test/
+*.log

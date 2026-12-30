@@ -1,0 +1,13 @@
+# Runtime state, secrets, and generated sync scripts
+data/
+.env
+.env.*
+!.env.example
+*.user.js
+
+# Dependencies and logs
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
