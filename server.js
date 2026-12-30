@@ -255,12 +255,12 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // Public read-only live dashboard payload (guarded by optional VIEW_PIN)
+    // Public read-only live dashboard payload (roster students only — never leaks other contest participants)
     if (pathname === '/api/dashboard' && method === 'GET') {
       if (!isAuthorizedView(req, urlObj)) {
         return sendJson(res, 401, { error: 'Teacher view PIN required', pinRequired: true });
       }
-      const view = store.buildDashboardView(config, poller.getStatus());
+      const view = store.buildDashboardView(config, poller.getStatus(), { includeAllParticipants: false });
       return sendJson(res, 200, view);
     }
 
@@ -297,11 +297,10 @@ const server = http.createServer(async (req, res) => {
       if (!isAuthorizedView(req, urlObj)) {
         return sendJson(res, 401, { error: 'Teacher view PIN required', pinRequired: true });
       }
-      const scope = urlObj.searchParams.get('scope') || 'roster';
       const includeMatrix = urlObj.searchParams.get('matrix') === '1';
       const section = urlObj.searchParams.get('section') || '';
-      const view = store.buildDashboardView(config, poller.getStatus());
-      const csv = store.buildCsvExport(view, { scope, includeMatrix, section });
+      const view = store.buildDashboardView(config, poller.getStatus(), { includeAllParticipants: false });
+      const csv = store.buildCsvExport(view, { includeMatrix, section });
       const dateStr = new Date().toISOString().slice(0, 10);
       return sendText(res, 200, csv, 'text/csv; charset=utf-8', {
         'Content-Disposition': `attachment; filename="${config.contestSlug}-progress-${dateStr}.csv"`,
@@ -390,6 +389,9 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { error: 'No valid student rows found (make sure HackerRank usernames are present)' });
         }
         const saved = store.upsertRosterEntries(entries, mode);
+        if (poller.getStatus().enabled && !store.loadSnapshot()) {
+          poller.pollOnce(true);
+        }
         broadcastEvent('update', { rosterUpdated: true, rosterCount: saved.length });
         return sendJson(res, 200, { ok: true, imported: entries.length, rosterCount: saved.length, roster: saved });
       }
@@ -451,7 +453,7 @@ if (require.main === module) {
     console.log('====================================================');
     console.log(`  Teacher View : ${localUrl}`);
     console.log(`  Contest Slug : ${config.contestSlug}`);
-    console.log(`  Admin Key    : ${config.adminKey}`);
+    console.log(`  Admin Key    : ${process.env.ADMIN_KEY ? '(set via ADMIN_KEY env var)' : config.adminKey}`);
     console.log(`  View PIN     : ${config.viewPin ? '(enabled)' : '(none — open read-only)'}`);
     console.log(`  Direct Poll  : ${poller.getStatus().enabled ? `enabled (every ${poller.getStatus().intervalSec}s)` : 'off (use Tampermonkey sync script)'}`);
     console.log('====================================================');

@@ -67,10 +67,10 @@
   </header>
 
   <main class="container">
-    <!-- Onboarding Empty State -->
+    <!-- Empty State (no sync yet OR no students added yet) -->
     <section id="empty-state" class="empty-card hidden">
-      <h2>No data synced yet</h2>
-      <p>Add your students' HackerRank IDs and connect the sync script from a logged-in HackerRank contest tab.</p>
+      <h2 id="empty-title">No students added yet</h2>
+      <p id="empty-desc">Add your students' HackerRank IDs in Roster &amp; Sync to track only your class.</p>
       <div class="empty-actions">
         <button type="button" id="btn-empty-setup" class="btn btn-primary">Open Roster &amp; Sync</button>
         <button type="button" id="btn-try-demo" class="btn btn-secondary">Preview sample</button>
@@ -141,15 +141,10 @@
             <button type="button" class="chip" data-status="active">Active</button>
             <button type="button" class="chip" data-status="idle">Idle</button>
             <button type="button" class="chip" data-status="not_started">Missing</button>
-            <button type="button" class="chip hidden" data-status="unmapped" id="chip-unmapped">Unmapped</button>
           </div>
         </div>
 
         <div class="toolbar-right">
-          <select id="scope-select" class="select hidden" aria-label="Student scope">
-            <option value="roster">Class Roster</option>
-            <option value="all">Whole Contest</option>
-          </select>
           <select id="section-select" class="select hidden" aria-label="Filter by section">
             <option value="">All Sections</option>
           </select>
@@ -313,14 +308,6 @@
             </div>
           </div>
 
-          <div class="panel hidden" id="unmapped-panel">
-            <div class="panel-head">
-              <h3>Unmapped on Leaderboard</h3>
-              <span id="unmapped-badge" class="badge badge-neutral">0</span>
-            </div>
-            <div id="unmapped-list" class="unmapped-list"></div>
-          </div>
-
           <div class="panel">
             <div class="panel-head">
               <h3>Class Roster (<span id="roster-saved-count">0</span>)</h3>
@@ -412,6 +399,6 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="/app.js?v=8"></script>
+  <script src="/app.js?v=9"></script>
 </body>
 </html>

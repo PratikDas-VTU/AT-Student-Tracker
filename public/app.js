@@ -455,10 +455,7 @@
   function getScopedStudents() {
     const d = state.data;
     if (!d) return [];
-    let list = [...(d.students || [])];
-    if (state.scope === 'roster' && d.hasRoster) {
-      list = list.filter((s) => s.inRoster);
-    }
+    let list = (d.students || []).filter((s) => s.inRoster);
     if (state.section) {
       list = list.filter((s) => s.section === state.section);
     }
@@ -466,7 +463,7 @@
   }
 
   function isClassScoped() {
-    return Boolean(state.data?.hasRoster && state.scope === 'roster');
+    return true;
   }
 
   function computeScopedChallengeStats(scopedStudents) {
@@ -686,9 +683,6 @@
 
   function renderControls() {
     const d = state.data;
-    $('scope-select').classList.toggle('hidden', !d.hasRoster);
-    $('scope-select').value = state.scope;
-
     const secSelect = $('section-select');
     const sections = d.sections || [];
     secSelect.classList.toggle('hidden', sections.length === 0);
@@ -700,15 +694,6 @@
     }
     secSelect.value = sections.includes(prevSec) ? prevSec : '';
     state.section = secSelect.value;
-
-    const unmappedChip = $('chip-unmapped');
-    if (d.hasRoster && d.summary.unmappedCount > 0) {
-      unmappedChip.classList.remove('hidden');
-      unmappedChip.textContent = `Unmapped (${d.summary.unmappedCount})`;
-    } else {
-      unmappedChip.classList.add('hidden');
-      if (state.statusFilter === 'unmapped') state.statusFilter = 'all';
-    }
 
     document.querySelectorAll('.chip[data-status]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.status === state.statusFilter);
@@ -726,12 +711,8 @@
 
     const matrixSelect = $('matrix-mode-select');
     if (matrixSelect) {
-      if (!isClassScoped() && state.matrixMode === 'class') {
-        matrixSelect.value = 'active';
-      } else {
-        matrixSelect.value = state.matrixMode;
-      }
-      matrixSelect.options[0].disabled = !d.hasRoster;
+      matrixSelect.value = state.matrixMode;
+      matrixSelect.options[0].disabled = false;
     }
   }
 
@@ -946,9 +927,22 @@
     renderHeader();
 
     const hasData = Boolean(d.sync?.hasData);
-    $('empty-state').classList.toggle('hidden', hasData);
-    $('dashboard-content').classList.toggle('hidden', !hasData);
-    if (!hasData) return;
+    const hasRoster = Boolean(d.hasRoster && (d.students || []).length > 0);
+    const showDashboard = state.demoMode ? hasData : (hasData && hasRoster);
+    $('empty-state').classList.toggle('hidden', showDashboard);
+    $('dashboard-content').classList.toggle('hidden', !showDashboard);
+    if (!showDashboard) {
+      if (!hasRoster) {
+        $('empty-title').textContent = 'No students added yet';
+        $('empty-desc').textContent = hasData
+          ? `Contest synced (${d.sync.totalLeaderboardReported || d.summary?.leaderboardTotal || 0} participants ready). Add your students' HackerRank IDs in Roster & Sync — only your added students will be shown.`
+          : 'Add your students\' HackerRank IDs in Roster & Sync to start tracking only your class.';
+      } else {
+        $('empty-title').textContent = 'No contest snapshot yet';
+        $('empty-desc').textContent = 'Your class roster is saved. Waiting for the first HackerRank sync.';
+      }
+      return;
+    }
 
     const syncedCount = d.sync?.syncedLeaderboardCount ?? d.summary?.leaderboardTotal ?? 0;
     const totalReported = d.sync?.totalLeaderboardReported ?? syncedCount;
@@ -1189,33 +1183,7 @@
       }
     }
 
-    // Unmapped quick-add helper
-    const rosterKeys = new Set(state.roster.map((r) => (r.usernameKey || r.username.toLowerCase())));
-    const unmapped = (state.data?.students || []).filter((st) => st.onLeaderboard && !rosterKeys.has(st.usernameKey));
-    const uPanel = $('unmapped-panel');
-    if (unmapped.length === 0) {
-      uPanel.classList.add('hidden');
-    } else {
-      uPanel.classList.remove('hidden');
-      $('unmapped-badge').textContent = String(unmapped.length);
-      const uList = $('unmapped-list');
-      uList.textContent = '';
-      for (const u of unmapped.slice(0, 60)) {
-        uList.appendChild(el('span', { class: 'unmapped-chip' }, [
-          el('span', { text: u.username }),
-          el('button', {
-            type: 'button',
-            text: '+ Add',
-            onclick: () => {
-              $('as-username').value = u.username;
-              $('as-name').value = '';
-              $('as-username').focus();
-              showToast(`Filled ${u.username} — click + Add (name/roll optional)`);
-            },
-          }),
-        ]));
-      }
-    }
+    // Saved roster only — never list unadded contest participants
   }
 
   // ---------- Event Bindings ----------
@@ -1327,10 +1295,6 @@
         state.statusFilter = btn.dataset.status;
         renderAll();
       });
-    });
-    $('scope-select').addEventListener('change', (e) => {
-      state.scope = e.target.value;
-      renderAll();
     });
     $('section-select').addEventListener('change', (e) => {
       state.section = e.target.value;

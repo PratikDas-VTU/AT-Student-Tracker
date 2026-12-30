@@ -116,6 +116,10 @@ async function run() {
     assert.strictEqual(view.summary.notStartedCount, 1);
     assert.strictEqual(view.summary.unmappedCount, 1);
     assert.strictEqual(view.summary.classActiveChallenges, 1);
+    // Strict roster-only privacy: non-roster participants are NOT returned in default view
+    assert.strictEqual(view.students.length, 3);
+    assert.ok(!view.students.some((s) => s.usernameKey === 'unmapped_guy'));
+    assert.ok(!view.activity.some((e) => e.usernameKey === 'unmapped_guy'));
     const llTopic = view.topics.find((t) => t.topic === 'Linked List');
     assert.strictEqual(llTopic.classSolves, 1);
     assert.strictEqual(llTopic.classActiveChallenges, 1);
@@ -127,9 +131,16 @@ async function run() {
     assert.strictEqual(ananya.status, 'active');
     assert.ok(ananya.lastActiveAt && !Number.isNaN(Date.parse(ananya.lastActiveAt)));
 
-    const csv = store.buildCsvExport(view, { scope: 'roster', includeMatrix: true });
+    const csv = store.buildCsvExport(view, { includeMatrix: true });
     assert.ok(csv.includes('Linked List - Insert'));
     assert.ok(csv.includes('ghost_user'));
+    assert.ok(!csv.includes('unmapped_guy'));
+
+    // Empty roster returns zero students even when snapshot has participants
+    store.saveRoster([]);
+    const emptyRosterView = store.buildDashboardView(cfg);
+    assert.strictEqual(emptyRosterView.hasRoster, false);
+    assert.strictEqual(emptyRosterView.students.length, 0);
   });
 
   await test('Userscript generator contains safe target endpoint and headers', () => {
@@ -176,6 +187,14 @@ async function run() {
       });
       assert.strictEqual(us.status, 200);
       assert.ok((await us.text()).includes('GM_xmlhttpRequest'));
+
+      // Add student via admin roster endpoint (HackerRank ID only!)
+      const addRes = await fetch(`${base}/api/admin/roster`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Key': 'test-admin-key-123' },
+        body: JSON.stringify({ entry: { username: 'ananya_01', name: 'Ananya S' } }),
+      });
+      assert.strictEqual(addRes.status, 200);
 
       // Ingest accepts valid key
       const okIngest = await fetch(`${base}/api/ingest`, {
